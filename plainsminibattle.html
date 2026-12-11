@@ -519,6 +519,18 @@ z-index: 1;
     .elt-lightning { color: #a78bfa; }
     .elt-physical { color: #9CA3AF; }
 
+        .game-over-overlay {
+            position: fixed; inset: 0; z-index: 100000;
+            background: rgba(0,0,0,0.78);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .game-over-card {
+            background: rgba(46,38,20,0.97); border: 3px solid var(--gold); border-radius: 16px;
+            padding: 28px 40px; text-align: center; box-shadow: 0 0 40px rgba(218,172,23,0.5);
+        }
+        .game-over-title { color: var(--gold-light); font-size: 2rem; font-weight: 900; margin-bottom: 12px; }
+        .game-over-stats { color: #fff; font-size: 1.2rem; margin-bottom: 20px; }
+
         .level-up-notification {
             position: fixed;
             top: 50%;
@@ -965,6 +977,78 @@ z-index: 1;
             object-position: 50% 10% !important;
         }
         
+        /* ===== Battle-mode layout: fit the whole battle (field, commands, party) on one screen ===== */
+        body.in-battle .title { margin: 0 0 2px; }
+        body.in-battle .title::after { display: none; }
+        body.in-battle .title-logo { max-height: 56px; width: auto; }
+        body.in-battle .battle-screen { min-height: 0; }
+        body.in-battle .battle-header { margin-bottom: 2px; }
+        body.in-battle .battle-field-container {
+            height: clamp(360px, calc(100vh - 415px), 800px);
+            margin-top: 48px;
+            margin-bottom: 6px;
+        }
+        /* Sprites keep the original 800px-tall composition, scaled to the actual field height. */
+        body.in-battle .party-sprites,
+        body.in-battle .enemy-sprites {
+            transform: translateX(-50%) scale(var(--field-scale, 1));
+            transform-origin: 50% 100%;
+        }
+        body.in-battle #battleActionsOverlay .action-btn,
+        body.in-battle #battleActionsOverlay .item-btn {
+            font-size: 0.95rem !important;
+            padding: 7px 10px !important;
+        }
+        body.in-battle #battleActionsOverlay .action-buttons,
+        body.in-battle #battleActionsOverlay .inventory-section { gap: 6px; margin: 4px 0; }
+        body.in-battle .battle-layout { min-height: 0; gap: 10px; margin-bottom: 4px; }
+        body.in-battle .battle-layout .party-section { padding: 4px; }
+        body.in-battle .battle-layout .party-section > div > div {
+            display: grid !important;
+            grid-template-columns: 72px 1fr;
+            column-gap: 10px;
+            align-items: center !important;
+            padding: 6px 10px !important;
+        }
+        body.in-battle .battle-layout .party-section > div > div > * { grid-column: 2; margin: 2px 0 !important; }
+        body.in-battle .battle-layout .party-section > div > div > img.character-image {
+            grid-column: 1; grid-row: 1 / span 8;
+            width: 72px !important; height: 72px !important; margin: 0 !important;
+        }
+        body.in-battle .battle-layout .party-section h3 { font-size: 1rem !important; line-height: 1.2; }
+        body.in-battle .battle-layout .party-section > div > div > div:nth-of-type(1) {
+            grid-template-columns: repeat(4, auto) !important;
+            gap: 4px 8px !important;
+            font-size: 0.8rem !important;
+        }
+        body.in-battle .battle-layout .character-hp-bar { height: 18px !important; }
+        /* Enemy names/HP text stay readable even when the sprites are scaled down. */
+        body.in-battle .enemy-name-label {
+            font-size: calc(1.05rem / var(--field-scale, 1)) !important;
+            max-width: calc(170px / var(--field-scale, 1)) !important;
+            color: #fff !important;
+            -webkit-text-stroke: 0;
+            text-shadow: 0 0 3px #000, 0 0 3px #000, 1px 1px 2px #000 !important;
+            line-height: 1.1;
+        }
+        body.in-battle .enemy-hp-bar {
+            height: calc(14px / var(--field-scale, 1)) !important;
+            width: calc(110px / var(--field-scale, 1)) !important;
+        }
+        body.in-battle .enemy-hp-bar > div { font-size: calc(0.75rem / var(--field-scale, 1)) !important; }
+        body.in-battle .corner-decoration { width: 26px; height: 26px; }
+        body.in-battle .boss-indicator {
+            position: absolute; left: calc(50% + 95px); top: 6px; transform: none;
+            margin: 0; padding: 2px 14px; font-size: 0.95rem; z-index: 5; width: auto;
+        }
+        body.in-battle .battle-header { position: relative; }
+        #battleMessage:empty { display: none !important; }
+        body.in-battle .battle-layout .stat { font-size: 0.85rem; padding: 2px 6px; font-weight: 700; }
+        body.in-battle .battle-layout .mp-bar { height: 10px !important; }
+        body.in-battle .battle-layout .party-section button.item-btn {
+            padding: 4px 8px !important; font-size: 0.9rem !important; margin-top: 4px !important;
+        }
+
         /* Offset standard overlay imagery down by 10% without stretching */
         .std-anim-img {
             /* Works when std-anim uses <img> with object-fit */
@@ -1090,7 +1174,7 @@ z-index: 1;
                         <strong>Bap:</strong> Basic smack
                         <br><strong>Catnap:</strong> Heal self 50%
                         <br><strong>Re‑Stock!:</strong> Spend 75% MP to restock items (+1 Revive)
-                        <br><strong>Passive — Save Me!:</strong> 50% chance to redirect ally damage
+                        <br><strong>Passive — Save Me!:</strong> 50% chance an ally takes a hit meant for Cuppy
                     </div>
                 </div>
             </div>
@@ -1274,24 +1358,17 @@ z-index: 1;
     'src/assets/images/expeditionandgames/plainsRPG/battlefields/plainsbattlefield (6).jpg'
 ];
 
+        // Local copies of the soundtrack (same tracks the game used to hotlink).
+        const RPG_MUSIC = 'src/assets/audio/RPG Music/';
         const battleMusic = [
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/against-the-shadows.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/bravery-rises.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/darkness-unleashed.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/i-can-win.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/stand-up-or-stand-down.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/the-struggle-never-ends.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/unyielding-shadows.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/us-against.mp3'
-        ];
+            'Against_the_Shadows.mp3', 'Bravery_Rises.mp3', 'Darkness Unleashed.mp3', 'I Can Win!.mp3',
+            'Stand Up or Stand Down.mp3', 'The Struggle Never Ends.mp3', 'Unyielding Shadows.mp3', 'Us_Against.mp3'
+        ].map(f => RPG_MUSIC + f);
 
         const bossMusic = [
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/bossface-your-foes-face-your-fears.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/bossshadowduel.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/bosssound-the-war-horn-blares.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/bossstand-ready-for-my-arrival-fools.mp3',
-            'https://gleaming-cannedlulu.wordpress.com/wp-content/uploads/2025/07/bossunsettling-confrontation.mp3'
-        ];
+            '(BOSS)Face Your Foes; Face Your Fears.mp3', '(BOSS)ShadowDuel.mp3', '(BOSS)Sound! The War Horn Blares.mp3',
+            '(BOSS)Stand Ready for My Arrival, Fools.mp3', '(BOSS)Unsettling Confrontation.mp3'
+        ].map(f => RPG_MUSIC + f);
 
         const characterClasses = {
             archer: {
@@ -1408,7 +1485,7 @@ z-index: 1;
                     catnap: { name: "Catnap", cost: 0, description: "Heal self 50%" },
                     restock: { name: "Re-Stock!", cost: 0, description: "Restock items (75% MP)" }
                 },
-                passive: { name: "Save Me!", description: "50% chance to redirect damage from an ally to Purrchant." }
+                passive: { name: "Save Me!", description: "50% chance that an ally takes a hit aimed at Purrchant." }
             }
         };
 
@@ -1417,6 +1494,10 @@ z-index: 1;
 
     // Global visual/balance settings
     const BOSS_SIZE_MULTIPLIER = 1.35; // easy-to-tune boss sprite scale
+    // Minimum damage as a share of the attacker's power, so high-defense foes don't turn every hit into 1-2 damage.
+    const PLAYER_MIN_DAMAGE_RATIO = 0.25;
+    const ENEMY_MIN_DAMAGE_RATIO = 0.2;
+    const ENEMY_ATTACK_GAP_MS = 750; // pause between individual enemy attacks
     const FIRST_LIQUID_LEGION_IS_BOSSY = true; // visually enlarge first Legion encounter
 
     // Game State
@@ -1434,7 +1515,7 @@ z-index: 1;
                 revivalNanites: 2
             },
             currentMusic: null,
-            musicEnabled: true,
+            musicEnabled: localStorage.getItem('plains_music_enabled') !== '0',
             selectedEnemyIndex: 0, // Index of currently selected enemy for targeting
             selectedAllyIndex: 0, // Index of currently selected ally for item targeting
             arrowRainTurns: 0, // Archer ultimate effect tracker
@@ -1466,6 +1547,13 @@ z-index: 1;
             }
         }
 
+        // Sprites can be re-rendered (e.g. a defeated enemy is removed) before a delayed effect fires;
+        // fall back to the last on-screen position captured before the re-render.
+        function rectOf(el) {
+            if (el && el.isConnected) return el.getBoundingClientRect();
+            return (el && el.__lastRect) || null;
+        }
+
         // Visual Effects Functions
         function showDamageNumber(damage, element, isCritical = false, isWeakness = false) {
             const damageDiv = document.createElement('div');
@@ -1475,7 +1563,8 @@ z-index: 1;
             damageDiv.textContent = `-${damage}`;
             
             // Position above the element
-            const rect = element.getBoundingClientRect();
+            const rect = rectOf(element);
+            if (!rect) return;
             const container = document.getElementById('battleFieldContainer');
             const containerRect = container.getBoundingClientRect();
             
@@ -1493,6 +1582,7 @@ z-index: 1;
         }
 
         function showAbilityText(abilityName, playerName) {
+            document.querySelectorAll('#battleFieldContainer .ability-text').forEach(el => el.remove());
             const abilityDiv = document.createElement('div');
             abilityDiv.className = 'ability-text';
             abilityDiv.textContent = `${playerName} uses ${abilityName}!`;
@@ -1538,6 +1628,7 @@ z-index: 1;
             if (!gameState || !Array.isArray(gameState.party) || gameState.party.length === 0) return;
             const safeIndex = Math.max(0, Math.min(index, gameState.party.length - 1));
             gameState.selectedAllyIndex = safeIndex;
+            gameState.allyPicked = true;
             updateAllySelection();
         }
 
@@ -1578,7 +1669,8 @@ z-index: 1;
         function createMagicalEffect(element, spellType, playerElement, player) {
             const container = document.getElementById('battleFieldContainer');
             const containerRect = container.getBoundingClientRect();
-            const elementRect = element.getBoundingClientRect();
+            const elementRect = rectOf(element);
+            if (!elementRect) return;
             
             // Calculate actual player position from their sprite
             let playerX = containerRect.width * 0.2; // fallback position
@@ -1622,27 +1714,17 @@ z-index: 1;
             orb.style.setProperty('--deltaX', `${deltaX}px`);
             orb.style.setProperty('--deltaY', `${deltaY}px`);
             
-            // Update animation to move to target
             orb.style.animation = 'none';
-            orb.offsetHeight; // Force reflow
-            orb.style.animation = 'orbMove 0.8s ease-out forwards';
-            
-            // Add dynamic keyframe
-            const style = document.createElement('style');
-            style.textContent = `
-            @keyframes orbShoot {
-                    0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
-                    70% { transform: translate(${deltaX}px, ${deltaY}px) scale(1); opacity: 1; }
-                    100% { transform: translate(${deltaX}px, ${deltaY}px) scale(1.2); opacity: 0; }
-                }
-            `;
-            document.head.appendChild(style);
-            
+            orb.animate([
+                { transform: 'translate(0, 0) scale(0.5)', opacity: 1 },
+                { transform: `translate(${deltaX}px, ${deltaY}px) scale(1)`, opacity: 1, offset: 0.7 },
+                { transform: `translate(${deltaX}px, ${deltaY}px) scale(1.2)`, opacity: 0 }
+            ], { duration: 800, easing: 'ease-out', fill: 'forwards' });
+
             // Create particle burst on impact
             setTimeout(() => {
                 createParticleBurst(endX, endY, element, container);
                 orb.remove();
-                style.remove();
             }, 800);
         }
 
@@ -1883,17 +1965,6 @@ z-index: 1;
             container.appendChild(f); setTimeout(()=> f.remove(), 800);
         }
 
-        function screenDarken(){
-            const container = document.getElementById('battleFieldContainer') || document.querySelector('.battle-field-container') || document.getElementById('battleScreen') || document.body;
-            const d = document.createElement('div'); d.className = 'screen-overlay screen-black';
-            container.appendChild(d);
-            return d;
-        }
-        function screenFlashRed(){
-            const container = document.getElementById('battleFieldContainer') || document.querySelector('.battle-field-container') || document.getElementById('battleScreen') || document.body;
-            const f = document.createElement('div'); f.className = 'screen-overlay screen-red-flash';
-            container.appendChild(f); setTimeout(()=> f.remove(), 800);
-        }
 
         const classSkillAnims = {
             archer: {
@@ -1974,121 +2045,111 @@ z-index: 1;
             }
         }
 
+    let currentMusicIsBoss = null;
     function playBattleMusic(isBoss = false) {
-            // Stop current music if playing
+            // Keep the current track going between consecutive rounds of the same kind.
+            if (currentAudio && currentMusicIsBoss === isBoss && !currentAudio.paused) return;
             if (currentAudio) {
                 currentAudio.pause();
-                currentAudio.currentTime = 0;
+                currentAudio = null;
             }
+            currentMusicIsBoss = null;
 
             if (!gameState.musicEnabled) return;
 
             const musicArray = isBoss ? bossMusic : battleMusic;
-            const randomIndex = Math.floor(Math.random() * musicArray.length);
-            const selectedTrack = musicArray[randomIndex];
+            const selectedTrack = musicArray[Math.floor(Math.random() * musicArray.length)];
 
-            currentAudio = new Audio(selectedTrack);
+            currentAudio = new Audio(encodeURI(selectedTrack));
             currentAudio.loop = true;
             currentAudio.volume = 0.3 * masterVolume; // tie to master volume
-            
-            // Handle audio loading and play
-            currentAudio.addEventListener('canplaythrough', () => {
-                currentAudio.play().catch(error => {
-                    console.log('Audio autoplay prevented:', error);
-                    // Add a user interaction prompt if needed
-                });
-            });
-
-            currentAudio.addEventListener('error', (error) => {
-                console.log('Audio loading error:', error);
-            });
-
-            currentAudio.load();
+            currentMusicIsBoss = isBoss;
+            currentAudio.play().catch(error => console.log('Audio autoplay prevented:', error));
+            currentAudio.addEventListener('error', (error) => console.log('Audio loading error:', error));
             gameState.currentMusic = selectedTrack;
         }
 
         function stopBattleMusic() {
             if (currentAudio) {
                 currentAudio.pause();
-                currentAudio.currentTime = 0;
                 currentAudio = null;
             }
+            currentMusicIsBoss = null;
             gameState.currentMusic = null;
         }
 
-        // Sound Effects URLs for different actions
+        // Sound effects are synthesized (the old hotlinked .wav files are blocked by browsers).
+        let sfxCtx = null;
+        function synthNotes(notes, type, vol) {
+            try {
+                if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (sfxCtx.state === 'suspended') sfxCtx.resume();
+            } catch (_) { return; }
+            let t = sfxCtx.currentTime;
+            const v = vol * masterVolume;
+            if (v <= 0) return;
+            for (const [f, d, f2] of notes) {
+                const o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
+                o.type = type;
+                o.frequency.setValueAtTime(f, t);
+                if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+                g.gain.setValueAtTime(v, t);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+                o.connect(g).connect(sfxCtx.destination);
+                o.start(t); o.stop(t + d + 0.02);
+                t += d;
+            }
+        }
         const soundEffects = {
-            attack: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
-            magic: 'https://www.soundjay.com/misc/sounds/magic-chime-02.wav',
-            heal: 'https://www.soundjay.com/misc/sounds/magic-chime-07.wav',
-            critical: 'https://www.soundjay.com/misc/sounds/bell-ringing-07.wav',
-            damage: 'https://www.soundjay.com/misc/sounds/impact-02.wav'
+            attack: () => synthNotes([[220, 0.09, 90]], 'square', 0.12),
+            magic: () => synthNotes([[660, 0.08, 1320], [990, 0.14, 1980]], 'triangle', 0.14),
+            heal: () => synthNotes([[523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.18]], 'sine', 0.16),
+            critical: () => synthNotes([[880, 0.05], [1320, 0.12, 1760]], 'square', 0.1),
+            damage: () => synthNotes([[160, 0.12, 60]], 'sawtooth', 0.12),
         };
 
-        // Function to play a sound effect
         function playSoundEffect(soundType) {
-            if (soundEffects[soundType]) {
-                const audio = new Audio(soundEffects[soundType]);
-                audio.volume = 0.6 * masterVolume; // tie SFX to master volume
-                audio.play().catch(e => {
-                    console.log('Sound effect failed to play:', e);
-                });
-            }
+            const fx = soundEffects[soundType];
+            if (fx) fx();
         }
 
-        // Master Volume UI
-        function initMasterVolumeUI() {
-            const slider = document.getElementById('masterVolume');
-            if (!slider) return;
-            slider.value = String(Math.round(masterVolume * 100));
-            slider.addEventListener('input', (e) => {
-                const pct = Math.max(0, Math.min(100, parseFloat(e.target.value || '50')));
-                masterVolume = pct / 100;
-                localStorage.setItem('plains_master_volume', String(masterVolume));
-                // Update music now
-                if (currentAudio) {
-                    currentAudio.volume = 0.3 * masterVolume;
-                }
+        // Volume UI: the party-select and in-battle sliders share one master volume and stay in sync.
+        function setMasterVolume(pct) {
+            masterVolume = Math.max(0, Math.min(100, pct)) / 100;
+            localStorage.setItem('plains_master_volume', String(masterVolume));
+            if (currentAudio) currentAudio.volume = 0.3 * masterVolume;
+            ['masterVolume', 'preMasterVolume'].forEach(id => {
+                const s = document.getElementById(id);
+                if (s) s.value = String(Math.round(masterVolume * 100));
             });
         }
-
-        // Pre-battle volume UI (party select screen)
-        function initPreBattleVolumeUI() {
-            const slider = document.getElementById('preMasterVolume');
-            if (!slider) return;
+        function initVolumeSlider(id) {
+            const slider = document.getElementById(id);
+            if (!slider || slider.dataset.bound) return;
+            slider.dataset.bound = '1';
             slider.value = String(Math.round(masterVolume * 100));
-            slider.addEventListener('input', (e) => {
-                const pct = Math.max(0, Math.min(100, parseFloat(e.target.value || '50')));
-                masterVolume = pct / 100;
-                localStorage.setItem('plains_master_volume', String(masterVolume));
-                if (currentAudio) currentAudio.volume = 0.3 * masterVolume;
+            slider.addEventListener('input', (e) => setMasterVolume(parseFloat(e.target.value || '50')));
+        }
+        function initMasterVolumeUI() { initVolumeSlider('masterVolume'); }
+        function initPreBattleVolumeUI() { initVolumeSlider('preMasterVolume'); refreshMusicButtons(); }
+
+        function refreshMusicButtons() {
+            ['musicToggle', 'preMusicToggle'].forEach(id => {
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                btn.textContent = gameState.musicEnabled ? '\u{1F3B5} Music ON' : '\u{1F507} Music OFF';
+                btn.classList.toggle('disabled', !gameState.musicEnabled);
             });
-            // Reflect current toggle state on pre-battle button
-            const preBtn = document.getElementById('preMusicToggle');
-            if (preBtn) {
-                preBtn.textContent = gameState.musicEnabled ? '🎵 Music ON' : '🔇 Music OFF';
-                preBtn.classList.toggle('disabled', !gameState.musicEnabled);
-            }
         }
 
         function toggleMusic() {
             gameState.musicEnabled = !gameState.musicEnabled;
-            const musicToggle = document.getElementById('musicToggle');
-            const preMusicToggle = document.getElementById('preMusicToggle');
-            
+            localStorage.setItem('plains_music_enabled', gameState.musicEnabled ? '1' : '0');
+            refreshMusicButtons();
             if (!gameState.musicEnabled) {
                 stopBattleMusic();
-                musicToggle.textContent = '🔇 Music OFF';
-                musicToggle.classList.add('disabled');
-                if (preMusicToggle) { preMusicToggle.textContent = '🔇 Music OFF'; preMusicToggle.classList.add('disabled'); }
-            } else {
-                musicToggle.textContent = '🎵 Music ON';
-                musicToggle.classList.remove('disabled');
-                if (preMusicToggle) { preMusicToggle.textContent = '🎵 Music ON'; preMusicToggle.classList.remove('disabled'); }
-                if (gameState.currentEnemies && gameState.currentEnemies.length > 0) {
-                    const isBoss = gameState.currentRound % 10 === 0;
-                    playBattleMusic(isBoss);
-                }
+            } else if (gameState.currentEnemies && gameState.currentEnemies.length > 0) {
+                playBattleMusic(gameState.currentRound % 10 === 0);
             }
         }
 
@@ -2149,11 +2210,13 @@ z-index: 1;
 
             // Hide party selection
             document.getElementById('partySelection').style.display = 'none';
+            document.body.classList.add('in-battle');
             // Show battle screen (needed so overlay/video can cover it); we'll start after intro
             document.getElementById('battleScreen').style.display = 'block';
 
             // Initialize master volume slider now that it's visible
             initMasterVolumeUI();
+            updateFieldScale();
 
             // Play intro cutscene; then start the game
             playIntroCutscene(() => {
@@ -2175,46 +2238,62 @@ z-index: 1;
             overlay.className = 'intro-overlay';
 
             const video = document.createElement('video');
-            video.src = 'src/assets/images/expeditionandgames/plainsRPG/vidu-video-2906609577730410.mp4';
+            video.src = 'src/assets/images/expeditionandgames/plainsRPG/gameintro.mp4';
             video.autoplay = true; // start due to user click for Start Game
             video.playsInline = true;
             video.controls = false;
 
             const hint = document.createElement('div');
             hint.className = 'skip-hint';
-            hint.textContent = 'Press Space to Skip';
+            hint.textContent = 'Press Space or click to skip';
 
             overlay.appendChild(video);
             overlay.appendChild(hint);
             document.body.appendChild(overlay);
 
             let skipEnabled = false;
-            const timer = setTimeout(()=>{ skipEnabled = true; hint.style.display = 'block'; }, 25000);
+            const timer = setTimeout(()=>{ skipEnabled = true; hint.style.display = 'block'; }, 1500);
 
             function cleanup(){
                 try { clearTimeout(timer); } catch {}
                 document.removeEventListener('keydown', onKey);
                 if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
             }
+            let finished = false;
             function finish(){
+                if (finished) return;
+                finished = true;
                 cleanup();
                 sessionStorage.setItem('plains_intro_played','1');
                 onDone && onDone();
             }
-            function onKey(e){
+            function skip(){
                 if (!skipEnabled) return;
-                if (e.code === 'Space' || e.key === ' ' || e.keyCode === 32){
+                try { video.pause(); } catch {}
+                finish();
+            }
+            function onKey(e){
+                if (e.code === 'Space' || e.key === ' ' || e.key === 'Escape' || e.key === 'Enter'){
                     e.preventDefault();
-                    try { video.pause(); } catch {}
-                    finish();
+                    skip();
                 }
             }
             document.addEventListener('keydown', onKey);
+            overlay.addEventListener('click', skip);
             video.addEventListener('ended', finish);
             video.addEventListener('error', finish);
             // In case autoplay is blocked (shouldn't be due to click), fallback after short delay
             video.play().catch(()=> setTimeout(finish, 2000));
         }
+
+        // Scale sprites with the battlefield so smaller screens keep the same composition.
+        function updateFieldScale() {
+            const field = document.getElementById('battleFieldContainer');
+            if (!field || !field.clientHeight) return;
+            const s = Math.max(0.5, Math.min(1, field.clientHeight / 800));
+            field.style.setProperty('--field-scale', s.toFixed(3));
+        }
+        window.addEventListener('resize', updateFieldScale);
 
         // Ensure slider initializes if DOM is ready before game start
         document.addEventListener('DOMContentLoaded', () => {
@@ -2228,6 +2307,15 @@ z-index: 1;
                 showMonsterDataLoadError();
                 return;
             }
+            if (gameState.over) return;
+            gameState.roundClearing = false;
+            // "Rest of the battle" effects end with the battle.
+            gameState.flashSaleActive = false;
+            gameState.party.forEach(m => {
+                m.monkTempestActive = false;
+                m.bardRenewalActive = false;
+                m.defending = false;
+            });
             // Check for boss battles (every 10th round)
             const isBossRound = gameState.currentRound % 10 === 0;
             
@@ -2402,10 +2490,49 @@ z-index: 1;
             startPlayerTurn();
         }
 
+        // Sprites are only rebuilt when the lineup changes; otherwise HP/opacity update in place so
+        // in-flight shake/flash effects aren't wiped by every updateDisplay().
+        const spriteLineup = { party: [], enemies: [] };
+        const sameLineup = (a, b, box) => a.length === b.length && a.every((x, i) => x === b[i]) && box.children.length === b.length;
+        function enemyHpColor(pct) { return pct > 60 ? '#4ade80' : pct > 30 ? '#facc15' : '#ef4444'; }
+        function refreshEnemySpriteInPlace(el, enemy) {
+            const fill = el.__hpFill, img = el.__img;
+            const pct = Math.max(0, (enemy.currentHp / enemy.hp) * 100);
+            if (fill) {
+                fill.style.width = `${pct}%`;
+                fill.style.background = enemyHpColor(pct);
+                fill.textContent = `${Math.max(0, enemy.currentHp)}/${enemy.hp}`;
+            }
+            if (img) {
+                img.style.opacity = enemy.currentHp > 0 ? '1' : '0.3';
+                img.title = `${enemy.name} (${Math.max(0, enemy.currentHp)}/${enemy.hp} HP)`;
+            }
+        }
+
         // Update battlefield sprites
         function updateBattlefieldSprites() {
-            // Update party sprites
             const partySprites = document.getElementById('partySprites');
+            const enemyBox = document.getElementById('enemySprites');
+            const partySame = sameLineup(spriteLineup.party, gameState.party, partySprites);
+            const enemiesSame = sameLineup(spriteLineup.enemies, gameState.currentEnemies, enemyBox);
+            if (partySame) {
+                Array.from(partySprites.children).forEach((img, i) => {
+                    const m = gameState.party[i];
+                    img.style.opacity = m.currentHp > 0 ? '1' : '0.5';
+                    img.title = `${m.name} (${m.currentHp}/${m.maxHp} HP)`;
+                });
+                updateAllySelection();
+            }
+            if (enemiesSame) {
+                Array.from(enemyBox.children).forEach((el, i) => refreshEnemySpriteInPlace(el, gameState.currentEnemies[i]));
+                updateEnemySelection();
+            }
+            if (partySame && enemiesSame) return;
+            [...partySprites.children, ...enemyBox.children].forEach(el => { el.__lastRect = el.getBoundingClientRect(); });
+            spriteLineup.party = gameState.party.slice();
+            spriteLineup.enemies = gameState.currentEnemies.slice();
+            if (!partySame) {
+            // Update party sprites
             partySprites.innerHTML = '';
             gameState.party.forEach((member, index) => {
                 const sprite = document.createElement('img');
@@ -2464,9 +2591,11 @@ const faceMap = {
                 gameState.selectedAllyIndex = 0;
             }
             updateAllySelection();
+            }
+            if (enemiesSame) return;
             
             // Update enemy sprites with simple HP bars and names
-            const enemySprites = document.getElementById('enemySprites');
+            const enemySprites = enemyBox;
             enemySprites.innerHTML = '';
             // centralized enemy size map
             const enemySizeMap = {
@@ -2513,7 +2642,7 @@ const faceMap = {
                 const hpPercent = (enemy.currentHp / enemy.hp) * 100;
                 hpFill.style.width = `${hpPercent}%`;
                 hpFill.style.height = '100%';
-                hpFill.style.background = hpPercent > 60 ? '#4ade80' : hpPercent > 30 ? '#facc15' : '#ef4444';
+                hpFill.style.background = enemyHpColor(hpPercent);
                 hpFill.style.transition = 'width 0.3s ease';
                 hpFill.style.display = 'flex';
                 hpFill.style.alignItems = 'center';
@@ -2553,6 +2682,8 @@ const faceMap = {
                 
                 // Name below sprite
                 const nameLabel = document.createElement('div');
+                nameLabel.className = 'enemy-name-label';
+                hpBar.className = 'enemy-hp-bar';
                 nameLabel.textContent = enemy.name;
                 nameLabel.style.color = '#b91c1c';
                 nameLabel.style.fontSize = '1.2rem';
@@ -2563,6 +2694,8 @@ const faceMap = {
                 nameLabel.style.maxWidth = '140px';
                 nameLabel.style.wordWrap = 'break-word';
                 
+                enemyContainer.__hpFill = hpFill;
+                enemyContainer.__img = sprite;
                 enemyContainer.appendChild(hpBar);
                 enemyContainer.appendChild(sprite);
                 enemyContainer.appendChild(nameLabel);
@@ -2571,35 +2704,6 @@ const faceMap = {
             
             // Update enemy selection visuals
             updateEnemySelection();
-        }
-
-        // Get enemy icon based on name
-        function getEnemyIcon(enemyName) {
-            const iconMap = {
-                'Lost Plushie': '🧸',
-                'Darkling-Caller': '�',
-                'Darkling Bellowbelly Cubling': '�',
-                'Darkling Weed-Tangler': '🌿',
-                'Darkling-Slurper': '👹',
-                'Darkling-Lurker': '�',
-                'Darkling Liquid Legion': '💧',
-                'Dark Dimension Changebot': '🤖',
-                'Darkforme Overwatch': '👁️',
-                'Darkforme Punishment Maid': '�',
-                'Darkling Blood-Gorger': '🧛',
-                'Darkling-Paralurker': '�️',
-                'Night-Mare Shadowstorm': '🐴',
-                'Dark Dimension Auditarch': '👑',
-                'Lakeopus Rex': '🐙',
-                'Shadow Slimepress': '👸',
-                'Darkforme Abyssal Leviathan': '🐋',
-                'Sky-Darkener Nightveil': '🦇',
-                'Darkaconda': '🐍',
-                'Darkforme Nightsipper': '🫗',
-                'Darkling-Yowler': '😱',
-                'Darkling Gloom-Newt': '🦎'
-            };
-            return '';
         }
 
         // Level up the party
@@ -2642,7 +2746,36 @@ const faceMap = {
         }
 
         // Start player turn
+        function lockActionButtons() {
+            gameState.actionLocked = true;
+            document.querySelectorAll('#battleActionsOverlay button, .party-section button').forEach(b => { b.disabled = true; });
+        }
+
+        function skillCostFor(player, skillKey, skill) {
+            if (skillKey === 'restock') return Math.ceil(player.maxMp * 0.75);
+            return skill.cost || 0;
+        }
+
+        function consumeChiBoost(player, damage) {
+            if (!player.chiBoost) return damage;
+            player.chiBoost = false;
+            addToLog(`${player.name}'s focused chi doubles the blow!`);
+            return damage * 2;
+        }
+
+        function livingEnemyCount() {
+            return gameState.currentEnemies.filter(e => e.currentHp > 0).length;
+        }
+        // Single place that ends a round once every enemy is down (from any source: hits, AOE, ultimates, Arrow Rain).
+        function checkRoundClear() {
+            if (gameState.over || gameState.roundClearing) return true;
+            if (livingEnemyCount() > 0) return false;
+            nextRound();
+            return true;
+        }
+
         function startPlayerTurn() {
+            if (gameState.over || gameState.roundClearing) return;
             // Find next living party member. KO'd members do not take turns.
             while (gameState.currentPlayerIndex < gameState.party.length &&
                    (!gameState.party[gameState.currentPlayerIndex] || gameState.party[gameState.currentPlayerIndex].currentHp <= 0)) {
@@ -2661,6 +2794,10 @@ const faceMap = {
 
             const currentPlayer = gameState.party[gameState.currentPlayerIndex];
             gameState.selectedAllyIndex = gameState.currentPlayerIndex;
+            gameState.allyPicked = false;
+            gameState.actionLocked = false;
+            // A defensive stance lasts through the enemy phase and ends when your next turn begins.
+            currentPlayer.defending = false;
             updatePlayerActions(currentPlayer);
         }
 
@@ -2693,10 +2830,9 @@ const faceMap = {
                         addToLog(`${current.name} is KO'd and cannot act!`);
                         return;
                     }
-                    if (actionTaken) return;
+                    if (actionTaken || gameState.actionLocked) return;
                     actionTaken = true;
-                    // Disable all action buttons immediately
-                    Array.from(actionContainer.querySelectorAll('button')).forEach(b => b.disabled = true);
+                    lockActionButtons();
                     fn();
                 };
             }
@@ -2715,9 +2851,10 @@ const faceMap = {
             }
             if (mainSkill) {
                 const [skillKey, skill] = mainSkill;
-                const canUse = player.currentMp >= skill.cost;
+                const cost = skillCostFor(player, skillKey, skill);
+                const canUse = player.currentMp >= cost;
                 const skillIcon = skill.icon || '✨';
-                buttons.push(createActionButton(`${skillIcon} ${skill.name} (${skill.cost} MP)`, protectedAction(() => useSkill(player, skillKey, skill)), !canUse));
+                buttons.push(createActionButton(`${skillIcon} ${skill.name} (${cost} MP)`, protectedAction(() => useSkill(player, skillKey, skill)), !canUse));
             } else {
                 buttons.push(createActionButton('No Skill', () => {}, true));
             }
@@ -2725,18 +2862,20 @@ const faceMap = {
             const otherSkills = skills.filter(([key]) => key !== (mainSkill ? mainSkill[0] : null));
             if (otherSkills.length > 0) {
                 const [skillKey, skill] = otherSkills[0];
-                const canUse = player.currentMp >= skill.cost;
+                const cost = skillCostFor(player, skillKey, skill);
+                const canUse = player.currentMp >= cost;
                 const skillIcon = skill.icon || '✨';
-                buttons.push(createActionButton(`${skillIcon} ${skill.name} (${skill.cost} MP)`, protectedAction(() => useSkill(player, skillKey, skill)), !canUse));
+                buttons.push(createActionButton(`${skillIcon} ${skill.name} (${cost} MP)`, protectedAction(() => useSkill(player, skillKey, skill)), !canUse));
             } else {
                 buttons.push(createActionButton('🛡️ Defend', protectedAction(() => performDefend(player))));
             }
             // Fourth button - defend or another skill
             if (otherSkills.length > 1) {
                 const [skillKey, skill] = otherSkills[1];
-                const canUse = player.currentMp >= skill.cost;
+                const cost = skillCostFor(player, skillKey, skill);
+                const canUse = player.currentMp >= cost;
                 const skillIcon = skill.icon || '✨';
-                buttons.push(createActionButton(`${skillIcon} ${skill.name} (${skill.cost} MP)`, protectedAction(() => useSkill(player, skillKey, skill)), !canUse));
+                buttons.push(createActionButton(`${skillIcon} ${skill.name} (${cost} MP)`, protectedAction(() => useSkill(player, skillKey, skill)), !canUse));
             } else {
                 buttons.push(createActionButton('🛡️ Defend', protectedAction(() => performDefend(player))));
             }
@@ -2872,7 +3011,7 @@ const faceMap = {
             // If multiple enemies, target selected enemy or first living enemy
             const livingEnemies = gameState.currentEnemies.filter(enemy => enemy.currentHp > 0);
             if (livingEnemies.length === 0) {
-                nextRound();
+                checkRoundClear();
                 return;
             }
             
@@ -2908,27 +3047,40 @@ const faceMap = {
                 player.defenseBoost = false; // Remove ninja defense boost
             }
             
-            // Check for monk multi-hit
-            if (player.skills.attack.multiHit) {
-                const hits = Math.floor(Math.random() * 3) + 2; // 2-4 hits
-                let totalDamage = 0;
-                for (let i = 0; i < hits; i++) {
-                    const hitDamage = Math.floor(damage * 0.3); // Each hit is 30% of normal damage
-                    totalDamage += hitDamage;
-                }
-                damage = totalDamage;
-                let logMessage = `${player.name} attacks ${target.name} ${hits} times for ${damage} total damage!`;
-                if (damageResult.isCritical) logMessage += " CRITICAL HIT!";
-                if (damageResult.isWeakness) logMessage += " WEAKNESS EXPLOITED!";
-                if (attackSkill.armorBreak) logMessage += " ARMOR BROKEN!";
-                addToLog(logMessage);
-            } else {
-                let logMessage = `${player.name} attacks ${target.name} for ${damage} damage!`;
-                if (damageResult.isCritical) logMessage += " CRITICAL HIT!";
-                if (damageResult.isWeakness) logMessage += " WEAKNESS EXPLOITED!";
-                if (attackSkill.magical) logMessage += " MAGICAL DAMAGE!";
-                addToLog(logMessage);
+            // Monk multi-hit: 2-4 hits at 30% each
+            let hits = 1;
+            if (attackSkill.multiHit) {
+                hits = Math.floor(Math.random() * 3) + 2;
+                damage = Math.floor(damage * 0.3) * hits;
             }
+            damage = consumeChiBoost(player, damage);
+            // Ninja Assassination (primed by her ultimate) resolves on this basic attack
+            let assassinationNote = '';
+            if (player.classType === 'ninja' && player.ninjaAssassinationPrimed) {
+                const isBoss = target.isBoss || bossMonsters.some(b => (target.name || '').startsWith(b.name));
+                const canSlay = !isBoss || (target.currentHp <= Math.floor(target.hp * 0.5) && Math.random() < 0.5);
+                if (canSlay) {
+                    damage = Math.max(damage, target.currentHp);
+                    assassinationNote = ' ASSASSINATION!';
+                } else {
+                    damage = Math.floor(damage * 4);
+                    assassinationNote = ' The assassination isn\'t lethal, but deals crushing damage!';
+                }
+                player.ninjaAssassinationPrimed = false;
+            }
+            // Purrchant Bap vs Final Boss bonus
+            if (player.classType === 'purrchant' && attackSkill && attackSkill.name === 'Bap') {
+                const finalBoss = bossMonsters[bossMonsters.length - 1].name;
+                if ((target.name || '').startsWith(finalBoss)) damage = damage * 10;
+            }
+            let logMessage = hits > 1
+                ? `${player.name} attacks ${target.name} ${hits} times for ${damage} total damage!`
+                : `${player.name} attacks ${target.name} for ${damage} damage!`;
+            if (damageResult.isCritical) logMessage += " CRITICAL HIT!";
+            if (damageResult.isWeakness) logMessage += " WEAKNESS EXPLOITED!";
+            if (attackSkill.armorBreak) logMessage += " ARMOR BROKEN!";
+            if (attackSkill.magical) logMessage += " MAGICAL DAMAGE!";
+            addToLog(logMessage + assassinationNote);
 
             // Visual effects
             const enemySprites = document.querySelectorAll('#enemySprites > div');
@@ -2964,28 +3116,6 @@ const faceMap = {
                     playSoundEffect('attack');
                 } else {
                     playStandardVfx();
-                }
-            }
-
-            // Ninja Assassination handling on basic attack
-            if (player.classType === 'ninja' && player.ninjaAssassinationPrimed) {
-                const isBoss = bossMonsters.some(b => (target.name || '').startsWith(b.name));
-                const canSlay = (!isBoss) || (isBoss && target.currentHp <= Math.floor(target.hp * 0.5) && Math.random() < 0.5);
-                if (canSlay) {
-                    damage = Math.max(damage, target.currentHp);
-                    addToLog(`ASSASSINATION! ${target.name} is slain in a single strike!`);
-                } else {
-                    damage = Math.floor(damage * 4);
-                    addToLog(`Assassination attempt isn't lethal, but deals crushing damage!`);
-                }
-                player.ninjaAssassinationPrimed = false;
-            }
-
-            // Purrchant Bap vs Final Boss bonus
-            if (player.classType === 'purrchant' && attackSkill && attackSkill.name === 'Bap') {
-                const finalBoss = bossMonsters[bossMonsters.length - 1].name;
-                if ((target.name || '').startsWith(finalBoss)) {
-                    damage = damage * 10;
                 }
             }
 
@@ -3055,7 +3185,7 @@ const faceMap = {
                         if (e.currentHp <= 0) { addToLog(`${e.name} is defeated!`); return false; }
                         return true;
                     });
-                    if (gameState.currentEnemies.length === 0) { updateDisplay(); nextRound(); return; }
+                    if (checkRoundClear()) { updateDisplay(); return; }
                     addToLog(`${player.name} erupts Earth Spike! All foes take ${total} total damage!`);
                     break;
                 }
@@ -3084,7 +3214,7 @@ const faceMap = {
                         if (e.currentHp <= 0) { addToLog(`${e.name} is defeated!`); return false; }
                         return true;
                     });
-                    if (gameState.currentEnemies.length === 0) { updateDisplay(); nextRound(); return; }
+                    if (checkRoundClear()) { updateDisplay(); return; }
                     addToLog(`${player.name} unleashes Water Wave! All foes take ${total} total damage!`);
                     break;
                 }
@@ -3113,7 +3243,7 @@ const faceMap = {
                         if (e.currentHp <= 0) { addToLog(`${e.name} is defeated!`); return false; }
                         return true;
                     });
-                    if (gameState.currentEnemies.length === 0) { updateDisplay(); nextRound(); return; }
+                    if (checkRoundClear()) { updateDisplay(); return; }
                     addToLog(`${player.name} hurls Fire Shuriken! All foes take ${total} total damage!`);
                     break;
                 }
@@ -3188,6 +3318,11 @@ const faceMap = {
                     songHealTarget.currentHp = Math.min(songHealTarget.maxHp, songHealTarget.currentHp + songHealAmount);
                     addToLog(`${player.name} sings healing melody to ${songHealTarget.name} for ${songHealAmount} HP!`);
                     player.ultCharge = Math.min(100, (player.ultCharge || 0) + 12);
+                    {
+                        const songSprite = document.querySelectorAll('#partySprites img')[gameState.party.indexOf(songHealTarget)];
+                        if (songSprite) flashElement(songSprite);
+                    }
+                    playSoundEffect('heal');
                     break;
                 case 'catnap':
                     // Purrchant heals self for 50%
@@ -3218,15 +3353,7 @@ const faceMap = {
                     };
                     addToLog(`${player.name} cries Re-Stock! Your supplies are fully replenished! (+1 Revive)`);
                     break;
-                    
-                    // Flash the healed party member
-                    const bardPartySprites = document.querySelectorAll('#partySprites img');
-                    const songHealedIndex = gameState.party.indexOf(songHealTarget);
-                    if (bardPartySprites[songHealedIndex]) {
-                        flashElement(bardPartySprites[songHealedIndex]);
-                    }
-                    break;
-                    
+
                 case 'mpMelody':
                     const mpTarget = selectMpTarget();
                     if (!mpTarget) {
@@ -3259,7 +3386,7 @@ const faceMap = {
                 default:
                     // Elemental attacks - target selected enemy or first living enemy
                     const attackTargets = gameState.currentEnemies.filter(enemy => enemy.currentHp > 0);
-                    if (attackTargets.length === 0) return;
+                    if (attackTargets.length === 0) { player.currentMp += skill.cost; checkRoundClear(); return; }
                     
                     let target;
                     if (gameState.selectedEnemyIndex < gameState.currentEnemies.length && 
@@ -3274,6 +3401,7 @@ const faceMap = {
                     let damage = damageResult.damage;
                     if (player.bardRenewalActive) damage = Math.floor(damage * 1.3);
                     if (player.monkTempestActive) damage = Math.floor(damage * 1.5);
+                    damage = consumeChiBoost(player, damage);
                     
                     // Clear status effects after calculating damage
                     if (target.marked) target.marked = false;
@@ -3283,7 +3411,7 @@ const faceMap = {
                     }
                     
                     // Apply elemental skill damage
-                    if (target.weaknesses.includes(skill.element)) {
+                    if ((target.weaknesses || []).includes(skill.element)) {
                         let logMessage = `${player.name} uses ${skill.name} on ${target.name}! It's super effective! ${damage} damage!`;
                         if (damageResult.isCritical) logMessage += " CRITICAL HIT!";
                         addToLog(logMessage);
@@ -3334,7 +3462,14 @@ const faceMap = {
         }
 
         // Select heal target (prioritize lowest HP%)
+        function pickedAlly() {
+            if (!gameState.allyPicked) return null;
+            const m = gameState.party[gameState.selectedAllyIndex];
+            return isPlayerAbleToAct(m) ? m : null;
+        }
         function selectHealTarget() {
+            const picked = pickedAlly();
+            if (picked && picked.currentHp < picked.maxHp) return picked;
             const livingMembers = gameState.party.filter(isPlayerAbleToAct);
             if (livingMembers.length === 0) return null;
             return livingMembers.reduce((target, member) => {
@@ -3346,6 +3481,8 @@ const faceMap = {
 
         // Select MP target (prioritize lowest MP%)
         function selectMpTarget() {
+            const picked = pickedAlly();
+            if (picked && picked.currentMp < picked.maxMp) return picked;
             const livingMembers = gameState.party.filter(isPlayerAbleToAct);
             if (livingMembers.length === 0) return null;
             return livingMembers.reduce((target, member) => {
@@ -3366,7 +3503,8 @@ const faceMap = {
                 return s;
             });
 
-            let baseDamage = Math.max(1, attack - defense);
+            const floor = Math.max(1, Math.ceil(attack * PLAYER_MIN_DAMAGE_RATIO));
+            let baseDamage = Math.max(floor, attack - defense);
             let isCritical = false;
             let isWeakness = false;
             let effectiveDefense = defense;
@@ -3374,13 +3512,13 @@ const faceMap = {
             // Monk armor break - reduces enemy defense by 25%
             if (skill && skill.armorBreak) {
                 effectiveDefense = Math.floor(defense * 0.75);
-                baseDamage = Math.max(1, attack - effectiveDefense);
+                baseDamage = Math.max(floor, attack - effectiveDefense);
             }
             
             // Magical damage bypasses 50% of defense
             if (skill && skill.magical) {
                 effectiveDefense = Math.floor(defense * 0.5);
-                baseDamage = Math.max(1, attack - effectiveDefense);
+                baseDamage = Math.max(floor, attack - effectiveDefense);
             }
             
             // Check for weakness exploitation - massive damage bonus
@@ -3439,16 +3577,15 @@ const faceMap = {
                     gameState.currentEnemies.splice(enemyIndex, 1);
                 }
                 
-                // Check if all enemies are defeated
-                if (gameState.currentEnemies.length === 0) {
-                    nextRound();
-                }
+                checkRoundClear();
             }
             updateDisplay();
         }
 
     // End player turn
     async function endPlayerTurn() {
+            if (gameState.over || gameState.roundClearing) return;
+            if (checkRoundClear()) return;
             gameState.currentPlayerIndex++;
             
             if (gameState.currentPlayerIndex >= gameState.party.length || 
@@ -3462,10 +3599,14 @@ const faceMap = {
 
         // Enemy turn
     async function enemyTurn() {
+        const round = gameState.currentRound;
+        const stale = () => gameState.over || gameState.roundClearing || gameState.currentRound !== round;
+        lockActionButtons();
         // Ensure all player animations have completed before enemies act
         await waitForAnims();
+            if (stale()) return;
+            if (checkRoundClear()) return;
             const livingEnemies = gameState.currentEnemies.filter(enemy => enemy.currentHp > 0);
-            if (livingEnemies.length === 0) return;
 
             const livingMembers = gameState.party.filter(isPlayerAbleToAct);
             
@@ -3474,14 +3615,15 @@ const faceMap = {
                 return;
             }
 
-            // Each living enemy attacks; allow some to act ~1.5x on average
-            livingEnemies.forEach(enemy => {
+            // Each living enemy attacks in turn (one at a time, so every hit is readable); some act ~1.5x on average
+            for (const enemy of livingEnemies) {
                 const freq = Math.max(1, Math.min(2, enemy.attackFrequency || 1));
                 // If freq ~1.5, do a 50% chance of 2 attacks, else 1
                 const extra = (freq > 1 && Math.random() < (freq - 1)) ? 1 : 0;
                 const attacksThisTurn = 1 + extra;
                 for (let k = 0; k < attacksThisTurn; k++) {
-                if (!gameState.party.some(isPlayerAbleToAct)) return;
+                if (!gameState.party.some(isPlayerAbleToAct)) break;
+                if (enemy.currentHp <= 0 || stale()) break;
                 
                 const attack = enemy.attacks[Math.floor(Math.random() * enemy.attacks.length)];
                 const availableTargets = gameState.party.filter(isPlayerAbleToAct);
@@ -3505,12 +3647,11 @@ const faceMap = {
                 
                 // Use enemy's attack stat + attack damage bonus, minus target defense
                 const totalAttack = enemy.attack + attack.damage;
-                let damage = Math.max(1, totalAttack - effectiveDefense);
+                let damage = Math.max(Math.max(1, Math.ceil(totalAttack * ENEMY_MIN_DAMAGE_RATIO)), totalAttack - effectiveDefense);
                 
-                // Apply defending reduction
+                // Apply defending reduction (lasts for the whole enemy phase)
                 if (target.defending) {
                     damage = Math.floor(damage * 0.5); // 50% damage reduction when defending
-                    target.defending = false; // Reset defending status
                 }
                 
                 // Simple crit chance for monsters (10%)
@@ -3549,8 +3690,11 @@ const faceMap = {
                     target.currentHp = 0;
                     addToLog(`${target.name} is defeated!`);
                 }
+                updateDisplay();
+                await new Promise(r => setTimeout(r, ENEMY_ATTACK_GAP_MS));
+                if (stale()) return;
                 }
-            });
+            }
 
             // Archer Arrow Rain at end of round (enemy turn): damages all enemies for two rounds if active
             if (gameState.arrowRainTurns > 0 && gameState.currentEnemies.length > 0) {
@@ -3567,6 +3711,8 @@ const faceMap = {
                     return true;
                 });
                 gameState.arrowRainTurns--;
+                updateDisplay();
+                if (checkRoundClear()) return;
             }
 
             // Add damage animation
@@ -3589,6 +3735,10 @@ const faceMap = {
 
         // Next round
         function nextRound() {
+            if (gameState.roundClearing || gameState.over) return;
+            gameState.roundClearing = true;
+            lockActionButtons();
+            addToLog(`\u{1F3C6} Round ${gameState.currentRound} cleared!`);
             gameState.currentRound++;
             // One-time mid-game boost after Round 5
             if (!gameState.midGameBoostGranted && gameState.currentRound === 6) {
@@ -3596,23 +3746,31 @@ const faceMap = {
                 gameState.midGameBoostGranted = true;
                 updateDisplay();
             }
-            
-            // Add a brief delay before starting next round to let music transition
-            setTimeout(() => {
-                startRound();
-            }, 500);
+            // Let the finishing blow's effects play out before the next wave appears.
+            const pending = Math.max(0, __lastAnimEndsAt - Date.now());
+            setTimeout(() => startRound(), Math.min(3000, pending) + 900);
         }
 
         // End game
         function endGame(victory) {
+            if (gameState.over) return;
+            gameState.over = true;
+            lockActionButtons();
             stopBattleMusic();
-            
-            if (victory) {
-                addToLog("🎉 Congratulations! You've survived as long as possible!");
-            } else {
-                addToLog("💀 Game Over! Your party has been defeated.");
-                addToLog(`You survived ${gameState.currentRound} rounds!`);
-            }
+            const rounds = victory ? gameState.currentRound : Math.max(0, gameState.currentRound - 1);
+            addToLog(victory ? "\u{1F389} Congratulations! You've survived as long as possible!" : "\u{1F480} Game Over! Your party has been defeated.");
+            const best = Math.max(rounds, parseInt(localStorage.getItem('plains_best_rounds') || '0', 10) || 0);
+            localStorage.setItem('plains_best_rounds', String(best));
+            const overlay = document.createElement('div');
+            overlay.className = 'game-over-overlay';
+            overlay.innerHTML = `
+                <div class="game-over-card">
+                    <div class="game-over-title">${victory ? 'Victory!' : 'Your party has fallen...'}</div>
+                    <div class="game-over-stats">Rounds cleared: <b>${rounds}</b> &nbsp;\u00b7&nbsp; Best: <b>${best}</b></div>
+                    <button class="start-btn" id="playAgainBtn">Play Again</button>
+                </div>`;
+            document.body.appendChild(overlay);
+            document.getElementById('playAgainBtn').onclick = () => location.reload();
         }
 
         // Update display
@@ -3680,7 +3838,7 @@ const faceMap = {
                     <div class="mp-bar" title="Ultimate" style="height: 18px; margin: 10px 0 0 0; background: #3a2f12; border: 2px solid var(--gold-dark); width:100%;">
                         <div class="mp-fill" style="width:${Math.min(100, member.ultCharge || 0)}%;background:linear-gradient(90deg,#f59e0b,#fbbf24);"></div>
                     </div>
-                    ${member.ultCharge >= 100 ? `<button class="item-btn" style="width:100%;margin-top:10px;background:var(--gold);font-size:1.1rem;" onclick="(function(){window.__useUltimate(${index});})()">🟡 Ultimate: ${(member.ultimate && member.ultimate.name) || 'Use Ultimate'}</button>` : ''}
+                    ${member.ultCharge >= 100 ? `<button class="item-btn" style="width:100%;margin-top:10px;background:var(--gold);font-size:1.1rem;" ${(index !== gameState.currentPlayerIndex || gameState.actionLocked || member.currentHp <= 0) ? 'disabled title="Ready — use it on this character\'s turn"' : ''} onclick="(function(){window.__useUltimate(${index});})()">🟡 Ultimate: ${(member.ultimate && member.ultimate.name) || 'Use Ultimate'}</button>` : ''}
                     ${(member.bardRenewalActive ? '<div class="status-effect">Song of Renewal</div>' : '') + (member.monkTempestActive ? '<div class="status-effect">Tempest Flurry</div>' : '')}
                     ${member.statusEffects && member.statusEffects.length > 0 ? `
                         <div class="status-effects">
@@ -3714,12 +3872,7 @@ const faceMap = {
         // Initialize the game
         document.addEventListener('DOMContentLoaded', () => {
             initPartySelection();
-            // Set music button to OFF and update appearance on load
-            const musicToggle = document.getElementById('musicToggle');
-            if (musicToggle) {
-                musicToggle.textContent = '🔇 Music OFF';
-                musicToggle.classList.add('disabled');
-            }
+            refreshMusicButtons();
             // Print monster damage report once
             if (__monsterDataLoaded) {
                 reportMonsterAverageDamages();
@@ -3736,6 +3889,8 @@ const faceMap = {
                 addToLog('It is not your turn to use an Ultimate.');
                 return;
             }
+            if (gameState.actionLocked || gameState.roundClearing || gameState.over) return;
+            lockActionButtons();
             const cls = player.classType;
             player.ultCharge = 0;
             // Play class ultimate animation if available

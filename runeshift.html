@@ -146,11 +146,11 @@
         
         .info-panel {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 0.75rem;
+            grid-template-columns: repeat(4, auto);
+            gap: 0.5rem;
             width: 100%;
             padding: 0;
-            font-size: 1.05rem;
+            font-size: 0.9rem;
             font-weight: 600;
             font-family: 'Cinzel', serif;
             align-items: stretch;
@@ -158,7 +158,7 @@
 
     .info-panel > span {
             background: linear-gradient(145deg, #131313, #0b0b0b);
-            padding: 0.6rem 1rem;
+            padding: 0.6rem 0.5rem;
             border-radius: 0.5rem;
             border: 2px solid rgba(212, 175, 55, 0.85);
             box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6), inset 0 2px 0 rgba(255, 215, 0, 0.12);
@@ -301,7 +301,7 @@
             }
             
             .info-panel {
-                grid-template-columns: 1fr;
+                grid-template-columns: repeat(2, 1fr);
             }
 
             .controls {
@@ -346,21 +346,80 @@
             text-align: center;
             box-shadow: 0 0 6px rgba(212,175,55,0.4);
         }
+
+        /* Legend for shift previews, darkling states and the extra-life pickup */
+        .legend-box {
+            width: 140px;
+            background: linear-gradient(135deg, #1a1a1a 0%, #232323 100%);
+            border: 4px solid #d4af37;
+            border-radius: 0.5rem;
+            box-shadow: 0 0 18px rgba(212,175,55,0.3);
+            padding: 0.75rem 0.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            font-size: 0.85rem;
+            line-height: 1.1;
+        }
+        .legend-box h2 {
+            font-family: 'Cinzel', serif;
+            font-size: 1.1rem;
+            color: #ffd700;
+            text-align: center;
+            margin-bottom: 0.2rem;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+        .legend-swatch {
+            flex: none;
+            width: 14px;
+            height: 14px;
+            box-sizing: border-box;
+        }
+        .legend-open { border: 2px solid #5ae1ff; background: #000; }
+        .legend-close { border: 2px solid #ff5a5a; background: rgba(255, 70, 70, 0.45); }
+        .legend-wander, .legend-patrol, .legend-hunt { border-radius: 50%; }
+        .legend-wander { background: #5a1a96; box-shadow: 0 0 6px 1px rgba(150, 40, 230, 0.95); }
+        .legend-patrol { background: #12509c; box-shadow: 0 0 6px 1px rgba(40, 150, 255, 0.95); }
+        .legend-hunt { background: #b3122a; box-shadow: 0 0 7px 2px rgba(255, 40, 60, 1); }
+        .legend-life {
+            flex: none;
+            width: 18px;
+            height: 18px;
+            margin: 0 -2px;
+            object-fit: contain;
+            filter: drop-shadow(0 0 3px #5dffb0) drop-shadow(0 0 2px #5dffb0);
+        }
     </style>
 </head>
 <body>
     <div class="game-wrapper" style="flex-direction: row; align-items: flex-start; gap: 2rem;">
+        <div style="display: flex; flex-direction: column; gap: 1rem; margin-right: 0.5rem;">
         <!-- Treasure Collection Box UI -->
-        <div id="treasure-box" style="min-width: 110px; max-width: 140px; background: linear-gradient(135deg, #1a1a1a 0%, #232323 100%); border: 4px solid #d4af37; border-radius: 0.5rem; box-shadow: 0 0 18px rgba(212,175,55,0.3); padding: 1rem 0.5rem; margin-right: 0.5rem; display: flex; flex-direction: column; align-items: center;">
+        <div id="treasure-box" style="min-width: 110px; max-width: 140px; background: linear-gradient(135deg, #1a1a1a 0%, #232323 100%); border: 4px solid #d4af37; border-radius: 0.5rem; box-shadow: 0 0 18px rgba(212,175,55,0.3); padding: 1rem 0.5rem; display: flex; flex-direction: column; align-items: center;">
             <h2 style="font-family: 'Cinzel', serif; font-size: 1.1rem; color: #ffd700; margin-bottom: 0.5rem; text-align: center;">Treasures</h2>
             <div id="treasure-list" style="display: flex; flex-direction: column; gap: 0.3rem; align-items: center;"></div>
             <div id="shatter-count" style="margin-top: 0.7rem; font-size: 1rem; color: #d4af37; text-align: center;">Wall-Shatter Uses: <span id="shatter-uses">1</span>/5</div>
+        </div>
+        <div class="legend-box">
+            <h2>Legend</h2>
+            <div class="legend-item"><span class="legend-swatch legend-open"></span>Wall opening</div>
+            <div class="legend-item"><span class="legend-swatch legend-close"></span>Wall closing</div>
+            <div class="legend-item"><span class="legend-swatch legend-wander"></span>Wanderer</div>
+            <div class="legend-item"><span class="legend-swatch legend-patrol"></span>Patroller</div>
+            <div class="legend-item"><span class="legend-swatch legend-hunt"></span>Hunting you</div>
+            <div class="legend-item"><img class="legend-life" src="./src/assets/images/expeditionandgames/shiftingrunemaze/treasurechest.webp" alt="">Extra life</div>
+        </div>
         </div>
         <div class="game-container">
             <h1 class="text-3xl font-extrabold text-white">Shifting Rune Maze</h1>
             <div class="info-panel">
                 <span>Level: <span id="level-display">1</span></span>
                 <span>Score: <span id="score-display">0</span></span>
+                <span>Lives: <span id="lives-display">3/5</span></span>
                 <span>Rune Shatter: <span id="wall-break-display">Available</span></span>
             </div>
             <canvas id="mazeCanvas"></canvas>
@@ -400,6 +459,24 @@
         let gameStarted = false;
         let shiftingInterval;
         let messageTimeout;
+        let messageActive = false; // true while a temporary message is covering the objective
+        let objectiveText = '';
+        let gameOverTimeout = null;
+
+        // Lives
+        const START_LIVES = 3;
+        const MAX_LIVES = 5;
+        const EXTRA_LIFE_CHANCE = 0.25; // at most one pickup per level
+        let lives = START_LIVES;
+        let extraLife = null; // {x,y} or null
+        let catchFlashUntil = 0;
+
+        // Shift preview: changes are shown on the board before they are applied
+        const SHIFT_PREVIEW_MS = 1000;
+        let pendingShifts = []; // {x,y,to}
+        let shiftPreviewTimeout = null;
+
+        const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
         let difficultyIncreaseLevels = [2, 4, 6, 8, 10]; // Levels at which difficulty increases
         const WIN_LEVEL = 5; // Level to win the game
 
@@ -479,15 +556,33 @@
             staticDirty = true;
         }
 
-        // Display messages to the user
-        function showMessage(msg, duration = 2000) {
+        // Display a temporary message; the box falls back to the current objective afterwards.
+        // Ambient messages never interrupt a message that is still showing.
+        function showMessage(msg, duration = 2000, ambient = false) {
+            if (ambient && messageActive) return;
             const msgBox = document.getElementById('message-box');
             msgBox.textContent = msg;
-            // The box is now always visible, just clear text
+            messageActive = true;
             clearTimeout(messageTimeout);
             messageTimeout = setTimeout(() => {
-                msgBox.textContent = ""; // Clear text after duration
+                messageActive = false;
+                msgBox.textContent = objectiveText;
             }, duration);
+        }
+
+        // Keep the standing objective in sync with the level's lock state
+        function updateObjective() {
+            if (keys.length === 2) {
+                objectiveText = `Level ${level}: find the red and blue keys to unlock the gold exit.`;
+            } else if (keys.length === 1) {
+                const which = keys[0].color === 'generic' ? 'the key' : `the ${keys[0].color} key`;
+                objectiveText = `Level ${level}: find ${which} to unlock the gold exit.`;
+            } else if (keysRequired > 0) {
+                objectiveText = `Level ${level}: the exit is unlocked. Reach the gold exit!`;
+            } else {
+                objectiveText = `Level ${level}: reach the gold exit.`;
+            }
+            if (!messageActive) document.getElementById('message-box').textContent = objectiveText;
         }
 
         // Update the Rune Shatter display
@@ -496,12 +591,17 @@
             const usesSpan = document.getElementById('shatter-uses');
             if (usesSpan) usesSpan.textContent = Math.min(5, wallBreakUses);
             if (wallBreakModeActive) {
-                display.textContent = `ACTIVE (${wallBreakUses} left)`;
+                display.textContent = 'ACTIVE';
                 display.style.color = '#FF00FF';
             } else {
-                display.textContent = `${Math.min(5, wallBreakUses)} uses`;
+                const uses = Math.min(5, wallBreakUses);
+                display.textContent = `${uses} ${uses === 1 ? 'use' : 'uses'}`;
                 display.style.color = wallBreakUses > 0 ? '#DAA520' : '#FF4444';
             }
+        }
+
+        function updateLivesDisplay() {
+            document.getElementById('lives-display').textContent = `${lives}/${MAX_LIVES}`;
         }
 
         // Generate a maze using Recursive Backtracking algorithm
@@ -555,6 +655,14 @@
                 }
             }
 
+            // Random openings can leave isolated pockets; seal them so nothing spawns out of reach
+            const reach = distancesFrom(grid, player.x, player.y);
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    if (grid[y][x] === PATH && reach[y][x] < 0) grid[y][x] = WALL;
+                }
+            }
+
             return grid;
         }
 
@@ -566,6 +674,64 @@
             }
             return array;
         }
+
+        // Walking distance from (sx, sy) to every cell of a grid; -1 where unreachable
+        function distancesFrom(grid, sx, sy) {
+            const h = grid.length, w = grid[0].length;
+            const dist = grid.map(row => row.map(() => -1));
+            const queue = [[sx, sy]];
+            dist[sy][sx] = 0;
+            for (let i = 0; i < queue.length; i++) {
+                const [cx, cy] = queue[i];
+                for (const [dx, dy] of DIRS) {
+                    const nx = cx + dx, ny = cy + dy;
+                    if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                    if (grid[ny][nx] !== PATH || dist[ny][nx] !== -1) continue;
+                    dist[ny][nx] = dist[cy][cx] + 1;
+                    queue.push([nx, ny]);
+                }
+            }
+            return dist;
+        }
+
+        // The player must always be able to walk to the exit and to every uncollected key
+        function objectivesReachable() {
+            const dist = distancesFrom(maze, player.x, player.y);
+            return dist[exit.y][exit.x] >= 0 && keys.every(k => dist[k.y][k.x] >= 0);
+        }
+
+        function itemAt(x, y) {
+            return treasures.some(t => t.x === x && t.y === y)
+                || keys.some(k => k.x === x && k.y === y)
+                || (extraLife !== null && extraLife.x === x && extraLife.y === y);
+        }
+
+        function isCellOccupied(x, y) {
+            return (x === player.x && y === player.y)
+                || (x === exit.x && y === exit.y)
+                || itemAt(x, y)
+                || enemies.some(e => e.x === x && e.y === y);
+        }
+
+        // Every open cell with nothing on it, optionally narrowed by a filter
+        function freePathCells(filter) {
+            const cells = [];
+            for (let y = 0; y < mazeHeight; y++) {
+                for (let x = 0; x < mazeWidth; x++) {
+                    if (maze[y][x] !== PATH || isCellOccupied(x, y)) continue;
+                    const cell = { x, y };
+                    if (!filter || filter(cell)) cells.push(cell);
+                }
+            }
+            return cells;
+        }
+
+        function randomFreeCell(filter) {
+            const cells = freePathCells(filter);
+            return cells.length ? cells[randInt(0, cells.length - 1)] : null;
+        }
+
+        function manhattan(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
 
         // Rebuild static layer (walls and paths only)
         function rebuildStaticLayer() {
@@ -617,11 +783,15 @@
             }
             ctx.globalAlpha = 1;
 
+            // Upcoming wall changes sit under the pickups so both stay readable
+            drawShiftPreview();
+
             // Draw treasures and keys
             drawTreasures();
             drawKeys();
+            drawExtraLife();
 
-            // Draw enemies with dark purple glow for visibility
+            // Draw enemies, coloured by what they are doing
             drawEnemies();
 
             // Draw player as bold female symbol (♀) with gold glow and black stroke, fully opaque
@@ -669,6 +839,12 @@
                     ctx.drawImage(img, exit.x * cellSize + pad, exit.y * cellSize + pad, dw, dh);
                 }
             }
+
+            // Brief red wash when a darkling catches the player
+            if (Date.now() < catchFlashUntil) {
+                ctx.fillStyle = 'rgba(255, 40, 60, 0.3)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
         }
 
         function drawTreasures() {
@@ -693,6 +869,66 @@
             }
         }
 
+        // Extra life: the treasure chest inside a pulsing green ring with a heart badge
+        function drawExtraLife() {
+            if (!extraLife) return;
+            const x = extraLife.x * cellSize;
+            const y = extraLife.y * cellSize;
+            const pulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.006);
+            ctx.save();
+            ctx.shadowColor = '#5dffb0';
+            ctx.shadowBlur = 8 + 10 * pulse;
+            ctx.strokeStyle = `rgba(93, 255, 176, ${0.55 + 0.45 * pulse})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x + cellSize / 2, y + cellSize / 2, cellSize * 0.44, 0, Math.PI * 2);
+            ctx.stroke();
+            const img = treasureImages.treasurechest;
+            if (img.complete && img.naturalWidth > 0) {
+                const pad = Math.floor(cellSize * 0.12);
+                ctx.drawImage(img, x + pad, y + pad, cellSize - pad * 2, cellSize - pad * 2);
+            }
+            ctx.shadowColor = '#000';
+            ctx.shadowBlur = 3;
+            ctx.font = `bold ${Math.floor(cellSize * 0.45)}px Arial, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ff5d7a';
+            ctx.fillText('♥', x + cellSize * 0.78, y + cellSize * 0.24);
+            ctx.restore();
+        }
+
+        // Cyan outline = wall about to open; red crossed cell = path about to close
+        function drawShiftPreview() {
+            if (!pendingShifts.length) return;
+            const pulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.015);
+            ctx.save();
+            ctx.lineWidth = Math.max(2, cellSize * 0.1);
+            const inset = ctx.lineWidth / 2 + 1;
+            for (const s of pendingShifts) {
+                const x = s.x * cellSize;
+                const y = s.y * cellSize;
+                const closing = s.to === WALL;
+                ctx.fillStyle = closing
+                    ? `rgba(255, 70, 70, ${0.2 + 0.25 * pulse})`
+                    : `rgba(0, 0, 0, ${0.4 + 0.35 * pulse})`;
+                ctx.fillRect(x, y, cellSize, cellSize);
+                ctx.strokeStyle = closing
+                    ? `rgba(255, 90, 90, ${0.65 + 0.35 * pulse})`
+                    : `rgba(90, 225, 255, ${0.65 + 0.35 * pulse})`;
+                ctx.strokeRect(x + inset, y + inset, cellSize - inset * 2, cellSize - inset * 2);
+                if (closing) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + inset, y + inset);
+                    ctx.lineTo(x + cellSize - inset, y + cellSize - inset);
+                    ctx.moveTo(x + cellSize - inset, y + inset);
+                    ctx.lineTo(x + inset, y + cellSize - inset);
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
         // ---------- Enemy logic ----------
         function getEnemyCountForLevel(lvl) {
             if (lvl < 3) return 0;
@@ -706,14 +942,19 @@
         function spawnEnemies() {
             enemies = [];
             const count = getEnemyCountForLevel(level);
+            // Alternate the two roaming patterns so a group always shows a mix
+            const patrolFirst = Math.random() < 0.5;
             for (let i = 0; i < count; i++) {
-                const pos = randomPathCellFarFromPlayer();
+                const pos = enemySpawnCell();
+                if (!pos) break;
                 enemies.push({
                     x: pos.x,
                     y: pos.y,
                     sprite: enemySprites[Math.floor(Math.random() * enemySprites.length)],
                     hasShatter: true,
-                    state: 'wander', // 'wander' or 'hunt'
+                    pattern: (i % 2 === 0) === patrolFirst ? 'patrol' : 'wander', // roaming style
+                    heading: DIRS[randInt(0, DIRS.length - 1)],
+                    state: 'wander', // 'wander' (roaming) or 'hunt'
                     steps: randInt(3, 6)
                 });
             }
@@ -742,62 +983,74 @@
                 if (enemies.some(o => o !== e && o.x === nx && o.y === ny)) continue;
                 e.x = nx; e.y = ny;
 
-                // Check player collision -> game over
-                if (e.x === player.x && e.y === player.y) {
-                    onGameOver('A darkling caught you! Game over.');
-                    return;
-                }
+                if (checkCatch()) return;
             }
             // Redraw after movement
             drawMaze();
         }
 
         function nextEnemyStep(e) {
-            // Candidates are Von Neumann neighbors
-            const dirs = [ [1,0], [-1,0], [0,1], [0,-1] ];
-            let ordered = dirs;
-            if (e.state === 'hunt') {
-                const dx = player.x - e.x;
-                const dy = player.y - e.y;
-                ordered = dirs
+            const hunting = e.state === 'hunt';
+            let ordered;
+            if (hunting) {
+                ordered = DIRS
                   .map(([ix,iy]) => ({ ix, iy, score: Math.abs((e.x+ix)-player.x) + Math.abs((e.y+iy)-player.y) }))
                   .sort((a,b) => a.score - b.score)
                   .map(o => [o.ix, o.iy]);
+            } else if (e.pattern === 'patrol') {
+                // Keep marching; take a side turn when blocked and only reverse out of a dead end
+                const [fx, fy] = e.heading;
+                ordered = [[fx, fy], ...shuffle([[fy, fx], [-fy, -fx]]), [-fx, -fy]];
             } else {
-                // Randomize order in wander
-                ordered = shuffle([...dirs]);
+                ordered = shuffle([...DIRS]);
             }
 
+            // Patrollers turn at walls and save their one shatter for the hunt
+            const canShatter = e.hasShatter && (hunting || e.pattern !== 'patrol');
             for (const [dx, dy] of ordered) {
                 const tx = e.x + dx, ty = e.y + dy;
                 if (!inBounds(tx, ty)) continue;
-                if (maze[ty][tx] === PATH) {
-                    return { nx: tx, ny: ty };
-                } else if (maze[ty][tx] === WALL && e.hasShatter) {
+                if (maze[ty][tx] === WALL) {
+                    if (!canShatter) continue;
                     // Use shatter once per level to break a wall and move in
                     maze[ty][tx] = PATH;
                     staticDirty = true;
                     e.hasShatter = false;
-                    return { nx: tx, ny: ty };
                 }
+                e.heading = [dx, dy];
+                return { nx: tx, ny: ty };
             }
             return { nx: e.x, ny: e.y };
         }
 
+        const ENEMY_STYLES = {
+            wander: { glow: 'rgba(170, 60, 255, 0.95)', fill: 'rgba(110, 30, 180, 0.75)' },
+            patrol: { glow: 'rgba(60, 160, 255, 0.95)', fill: 'rgba(20, 90, 200, 0.75)' },
+            hunt: { glow: 'rgba(255, 40, 60, 1)', fill: 'rgba(190, 0, 30, 0.8)' }
+        };
+
         function drawEnemies() {
             for (const e of enemies) {
+                const hunting = e.state === 'hunt';
+                const style = ENEMY_STYLES[hunting ? 'hunt' : e.pattern];
                 const cx = e.x * cellSize + cellSize / 2;
                 const cy = e.y * cellSize + cellSize / 2;
-                const r = Math.max(6, cellSize * 0.35);
-                // Purple glow underlay
+                const r = Math.max(6, cellSize * 0.42);
+                // Glow underlay: purple wanderer, blue patroller, red while hunting
                 ctx.save();
-                ctx.shadowColor = 'rgba(120, 0, 200, 0.9)';
-                ctx.shadowBlur = 14;
+                ctx.shadowColor = style.glow;
+                ctx.shadowBlur = hunting ? 22 : 14;
                 ctx.globalAlpha = 0.9;
-                ctx.fillStyle = 'rgba(50, 0, 80, 0.6)';
+                ctx.fillStyle = style.fill;
                 ctx.beginPath();
-                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.arc(cx, cy, hunting ? r * 1.25 : r, 0, Math.PI * 2);
                 ctx.fill();
+                if (hunting) {
+                    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(Date.now() * 0.02);
+                    ctx.strokeStyle = style.glow;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
                 ctx.restore();
 
                 // Draw sprite scaled to cell
@@ -813,42 +1066,102 @@
                     ctx.fillStyle = '#000';
                     ctx.fillRect(dx, dy, dw, dh);
                 }
+
+                // Patrollers show which way they are marching
+                if (!hunting && e.pattern === 'patrol') {
+                    const [hx, hy] = e.heading;
+                    const tipX = cx + hx * cellSize * 0.47, tipY = cy + hy * cellSize * 0.47;
+                    const baseX = cx + hx * cellSize * 0.27, baseY = cy + hy * cellSize * 0.27;
+                    const half = cellSize * 0.17;
+                    ctx.fillStyle = '#8fd0ff';
+                    ctx.beginPath();
+                    ctx.moveTo(tipX, tipY);
+                    ctx.lineTo(baseX - hy * half, baseY + hx * half);
+                    ctx.lineTo(baseX + hy * half, baseY - hx * half);
+                    ctx.closePath();
+                    ctx.fill();
+                }
             }
         }
 
-    function randomPathCellFarFromPlayer() {
-            // Try to find a PATH cell not near player or exit
-            const minDist = 5; // Manhattan distance
-            for (let attempts = 0; attempts < 500; attempts++) {
-                const x = Math.floor(Math.random() * mazeWidth);
-                const y = Math.floor(Math.random() * mazeHeight);
-                if (maze[y][x] !== PATH) continue;
-                const dP = Math.abs(x - player.x) + Math.abs(y - player.y);
-                const dE = Math.abs(x - exit.x) + Math.abs(y - exit.y);
-        if (treasures.some(t => t.x === x && t.y === y)) continue;
-        if (keys.some(k => k.x === x && k.y === y)) continue;
-        if (dP >= minDist && dE >= 3) return { x, y };
-            }
-            // Fallback: first PATH found
-            for (let y = 0; y < mazeHeight; y++)
-                for (let x = 0; x < mazeWidth; x++)
-            if (maze[y][x] === PATH && !treasures.some(t => t.x === x && t.y === y) && !keys.some(k => k.x === x && k.y === y)) return { x, y };
-            return { x: 0, y: 0 };
+        // A free cell well away from the player (and off the exit's doorstep)
+        function enemySpawnCell() {
+            const far = randomFreeCell(c => manhattan(c, player) >= 5 && manhattan(c, exit) >= 3);
+            if (far) return far;
+            // Cramped maze: settle for the free cell farthest from the player
+            return freePathCells().sort((a, b) => manhattan(b, player) - manhattan(a, player))[0] || null;
         }
 
         function inBounds(x, y) { return x >= 0 && x < mazeWidth && y >= 0 && y < mazeHeight; }
         function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
 
         function onGameOver(msg) {
-            showMessage(msg, 2500);
             gameStarted = false;
+            objectiveText = '';
+            showMessage(msg, 2500);
             // Stop enemy AI and shifting briefly, then reset
             if (enemyMoveInterval) { clearInterval(enemyMoveInterval); enemyMoveInterval = null; }
-            setTimeout(() => { resetGame(); }, 2000);
+            clearTimeout(gameOverTimeout);
+            gameOverTimeout = setTimeout(resetGame, 2000);
+        }
+
+        // Run after any player or darkling move. Returns true if the player was caught.
+        function checkCatch() {
+            if (!enemies.some(e => e.x === player.x && e.y === player.y)) return false;
+
+            lives -= 1;
+            updateLivesDisplay();
+            wallBreakModeActive = false;
+            updateWallBreakDisplay();
+            cancelPendingShifts();
+            catchFlashUntil = Date.now() + 400;
+
+            if (lives <= 0) {
+                drawMaze();
+                onGameOver('A darkling caught you and no lives remain! Game over.');
+                return true;
+            }
+
+            // Same maze, progress kept: the player returns to safety and the darklings scatter
+            const spot = respawnCell();
+            player.x = spot.x;
+            player.y = spot.y;
+            const scattered = enemies;
+            enemies = [];
+            for (const e of scattered) {
+                const pos = enemySpawnCell();
+                if (!pos) continue;
+                e.x = pos.x;
+                e.y = pos.y;
+                e.state = 'wander';
+                e.steps = randInt(3, 6);
+                enemies.push(e);
+            }
+            showMessage(`A darkling caught you! ${lives} ${lives === 1 ? 'life' : 'lives'} left. Your treasure and keys are safe.`, 3000);
+            drawMaze();
+            return true;
+        }
+
+        // Respawn at the start, or the nearest open cell to it that still connects
+        // to the exit and keys (shifts may have sealed the start off since the player left)
+        function respawnCell() {
+            const dist = distancesFrom(maze, player.x, player.y);
+            let best = { x: player.x, y: player.y };
+            let bestScore = Infinity;
+            for (let y = 0; y < mazeHeight; y++) {
+                for (let x = 0; x < mazeWidth; x++) {
+                    if (dist[y][x] < 0 || x + y >= bestScore) continue;
+                    if ((x === exit.x && y === exit.y) || itemAt(x, y)) continue;
+                    best = { x, y };
+                    bestScore = x + y;
+                }
+            }
+            return best;
         }
 
         // Handle player movement
         function movePlayer(dx, dy) {
+            if (!gameStarted) return;
             const newX = player.x + dx;
             const newY = player.y + dy;
 
@@ -880,7 +1193,10 @@
                     // Collectibles
                     collectTreasureAt(newX, newY);
                     collectKeyAt(newX, newY);
+                    collectExtraLifeAt(newX, newY);
                     drawMaze(); // Redraw after movement
+
+                    if (checkCatch()) return;
 
                     // Check for win condition
                     if (player.x === exit.x && player.y === exit.y) {
@@ -935,6 +1251,23 @@
             } else {
                 showMessage(`Key acquired. ${remaining} more to go.`);
             }
+            updateObjective();
+        }
+
+        // Separate from treasure: it never counts toward the treasure list or shatter bonuses
+        function collectExtraLifeAt(x, y) {
+            if (!extraLife || extraLife.x !== x || extraLife.y !== y) return;
+            extraLife = null;
+            if (lives < MAX_LIVES) {
+                lives += 1;
+                updateLivesDisplay();
+                showMessage(`Extra life! You now have ${lives} lives.`, 2500);
+            } else {
+                const bonus = TREASURE_TYPES.find(t => t.id === 'treasurechest').value;
+                score += bonus;
+                document.getElementById('score-display').textContent = score;
+                showMessage(`Lives are full, so the chest is worth ${bonus} points instead.`, 2500);
+            }
         }
 
         function addTreasureToUI(type) {
@@ -970,11 +1303,11 @@
             score += level * 100; // Increase score based on level
             document.getElementById('score-display').textContent = score;
 
-            if (level === WIN_LEVEL) {
-                showMessage(`You reached Level ${WIN_LEVEL}! You win! Keep playing for a high score!`, 5000);
-            } else {
-                showMessage(`Level ${level} complete! Moving to Level ${level + 1}!`, 3000);
-            }
+            // One summary is shown once the new level is ready, so nothing overwrites it
+            const won = level === WIN_LEVEL;
+            let summary = won
+                ? `You reached Level ${WIN_LEVEL}! You win! Keep playing for a high score!`
+                : `Level ${level} complete!`;
 
             level++;
             document.getElementById('level-display').textContent = level;
@@ -992,11 +1325,17 @@
                 clearInterval(shiftingInterval); // Clear old interval
                 const shiftFrequency = Math.max(1500, 4000 - (level * 200)); // Faster shifting
                 shiftingInterval = setInterval(shiftMaze, shiftFrequency);
-                showMessage(`Difficulty increased! Maze size: ${mazeWidth}x${mazeHeight}, Shifting every ${shiftFrequency / 1000}s`, 3000);
+                summary += ` The maze grows to ${mazeWidth}x${mazeHeight} and shifts every ${shiftFrequency / 1000}s.`;
             }
+
+            // Introduce each new threat or objective the first time it appears
+            if (level === 3) summary += ' Darklings roam here: a red glow means one is hunting you.';
+            if (level === 4) summary += ' The exit is now locked: find the key.';
+            if (level === 12) summary += ' Two seals now bar the exit: find the red and blue keys.';
 
             // Generate new maze and reset player position
             initGame();
+            showMessage(summary, won ? 5000 : 4000);
             // Ensure UI reflects fresh (inactive) shatter state after level loads
             wallBreakModeActive = false;
             // Reset available uses to maximum for the new level
@@ -1004,79 +1343,96 @@
             updateWallBreakDisplay();
         }
 
-        // Maze shifting logic
+        // Maze shifting logic: pick the changes, preview them, then apply after a short warning
         function shiftMaze() {
             // Only shift if game has started
             if (!gameStarted) return;
+            cancelPendingShifts();
 
             const shiftAmount = Math.floor(Math.random() * 3) + 1; // Shift 1 to 3 cells
-            let shiftedCount = 0;
+            const proposals = [];
 
-            // Attempt to shift a few random walls/paths
             for (let i = 0; i < shiftAmount; i++) {
                 // Only modify inner field (deadzone on outer rim)
                 const rx = 1 + Math.floor(Math.random() * Math.max(1, mazeWidth - 2));
                 const ry = 1 + Math.floor(Math.random() * Math.max(1, mazeHeight - 2));
-
-                // Avoid shifting player or exit cells
-                if ((rx === player.x && ry === player.y) || (rx === exit.x && ry === exit.y)) {
-                    continue;
-                }
+                if (proposals.some(p => p.x === rx && p.y === ry)) continue;
 
                 if (maze[ry][rx] === WALL) {
-                    maze[ry][rx] = PATH; // Always safe to turn wall to path
-                    shiftedCount++;
-                } else { // Current cell is a PATH, consider turning it into a WALL
-                    if (Math.random() < 0.3) { // Only attempt to turn path into wall 30% of the time
-                        // Avoid covering treasures/keys
-                        if (treasures.some(t => t.x === rx && t.y === ry) || keys.some(k => k.x === rx && k.y === ry)) {
-                            continue;
-                        }
-                        // Temporarily change to WALL to test
-                        maze[ry][rx] = WALL;
-
-                        // Check if player is now trapped (no adjacent paths)
-                        let playerTrapped = true;
-                        const neighbors = [[0, 1], [0, -1], [1, 0], [-1, 0]]; // Down, Up, Right, Left
-                        for (const [dx, dy] of neighbors) {
-                            const nx = player.x + dx;
-                            const ny = player.y + dy;
-                            // Check if neighbor is within bounds and is a PATH
-                            if (nx >= 0 && nx < mazeWidth && ny >= 0 && ny < mazeHeight && maze[ny][nx] === PATH) {
-                                playerTrapped = false;
-                                break;
-                            }
-                        }
-
-                        if (playerTrapped) {
-                            // If player would be trapped, revert the change
-                            maze[ry][rx] = PATH;
-            } else {
-                            // If player is not trapped, keep the change
-                            shiftedCount++;
-                        }
-                    }
+                    proposals.push({ x: rx, y: ry, to: PATH }); // Always safe to turn wall to path
+                } else if (Math.random() < 0.3) { // Only attempt to turn path into wall 30% of the time
+                    const closing = proposals.filter(p => p.to === WALL);
+                    if (canCloseCell(rx, ry, closing)) proposals.push({ x: rx, y: ry, to: WALL });
                 }
+            }
+
+            if (proposals.length === 0) return;
+            pendingShifts = proposals;
+            shiftPreviewTimeout = setTimeout(applyPendingShifts, SHIFT_PREVIEW_MS);
+            drawMaze();
+        }
+
+        // A path cell may close only if nothing stands on it and the exit and every
+        // uncollected key stay reachable (alsoClosing = closures already planned this shift)
+        function canCloseCell(x, y, alsoClosing = []) {
+            if (maze[y][x] !== PATH || isCellOccupied(x, y)) return false;
+            const cells = [...alsoClosing, { x, y }];
+            cells.forEach(c => { maze[c.y][c.x] = WALL; });
+            const safe = objectivesReachable();
+            cells.forEach(c => { maze[c.y][c.x] = PATH; });
+            return safe;
+        }
+
+        // The board may have changed during the preview, so every change is checked again
+        function applyPendingShifts() {
+            const proposals = pendingShifts;
+            cancelPendingShifts();
+            if (!gameStarted) return;
+
+            let shiftedCount = 0;
+            for (const s of proposals) {
+                if (s.to === PATH) {
+                    if (maze[s.y][s.x] !== WALL) continue; // already shattered open
+                    maze[s.y][s.x] = PATH;
+                } else {
+                    if (!canCloseCell(s.x, s.y)) continue;
+                    maze[s.y][s.x] = WALL;
+                }
+                shiftedCount++;
             }
 
             if (shiftedCount > 0) {
-                showMessage(`Maze shifted! (${shiftedCount} runes changed)`, 1500);
-        staticDirty = true; // base tiles changed
-                drawMaze();
+                showMessage(`Maze shifted! (${shiftedCount} rune${shiftedCount === 1 ? '' : 's'} changed)`, 1500, true);
+                staticDirty = true; // base tiles changed
             }
+            drawMaze();
+        }
+
+        function cancelPendingShifts() {
+            clearTimeout(shiftPreviewTimeout);
+            shiftPreviewTimeout = null;
+            pendingShifts = [];
         }
 
         // Initialize or reset the game
         function initGame() {
+            cancelPendingShifts();
             setCanvasSize();
             maze = generateMaze(mazeWidth, mazeHeight);
             player = { x: 0, y: 0 }; // Always start at top-left
             exit = { x: mazeWidth - 1, y: mazeHeight - 1 }; // Always exit at bottom-right
-            // Setup treasures and keys per level
+            // Setup treasures, keys and pickups per level
+            enemies = [];
             treasures = [];
+            keys = [];
+            extraLife = null;
             totalTreasuresCollected = totalTreasuresCollected; // persist count across levels
             spawnTreasuresForLevel();
             setupKeysForLevel();
+            placeExtraLife();
+            // Spawn enemies and start their AI (from level 3)
+            spawnEnemies();
+            startEnemyAI();
             staticDirty = true;
             drawMaze();
             gameStarted = true;
@@ -1090,11 +1446,9 @@
                 shiftingInterval = setInterval(shiftMaze, initialShiftFrequency);
             }
             updateWallBreakDisplay(); // Update display on init
-            document.getElementById('message-box').textContent = ""; // Clear message box on init
-            // Spawn enemies and start their AI (after level 5)
-            spawnEnemies();
-            startEnemyAI();
-            
+            updateLivesDisplay();
+            updateObjective();
+
             // Start animation loop for visual effects
             if (!window.animationRunning) {
                 window.animationRunning = true;
@@ -1102,37 +1456,17 @@
             }
         }
 
+        // One key from level 4, two from level 12
         function setupKeysForLevel() {
             keys = [];
             keysCollected = new Set();
-            if (level > 11) {
-                keysRequired = 2;
-                exitLocked = true;
-                keys.push(placeKey('red'));
-                keys.push(placeKey('blue'));
-                showMessage('The exit is locked by two seals. Find the red and blue keys!');
-            } else if (level > 7) {
-                keysRequired = 1;
-                exitLocked = true;
-                keys.push(placeKey('generic'));
-                showMessage('The exit is locked. Find the key!');
-            } else {
-                keysRequired = 0;
-                exitLocked = false;
+            const colors = level > 11 ? ['red', 'blue'] : level > 3 ? ['generic'] : [];
+            for (const color of colors) {
+                const pos = randomFreeCell();
+                if (pos) keys.push({ x: pos.x, y: pos.y, color });
             }
-        }
-
-        function placeKey(color) {
-            for (let attempts = 0; attempts < 500; attempts++) {
-                const x = Math.floor(Math.random() * mazeWidth);
-                const y = Math.floor(Math.random() * mazeHeight);
-                if (maze[y][x] !== PATH) continue;
-                if ((x === player.x && y === player.y) || (x === exit.x && y === exit.y)) continue;
-                if (treasures.some(t => t.x === x && t.y === y)) continue;
-                if (keys.some(k => k.x === x && k.y === y)) continue;
-                return { x, y, color };
-            }
-            return { x: 1, y: 1, color };
+            keysRequired = keys.length;
+            exitLocked = keysRequired > 0;
         }
 
         function spawnTreasuresForLevel() {
@@ -1144,23 +1478,22 @@
             const count = Math.max(3, Math.min(12, scaled));
             for (let i = 0; i < count; i++) {
                 const type = typesPool[Math.floor(Math.random() * typesPool.length)];
-                const pos = randomTreasureCell();
+                const pos = randomFreeCell();
+                if (!pos) break;
                 treasures.push({ x: pos.x, y: pos.y, type: type.id, value: type.value });
             }
         }
 
-        function randomTreasureCell() {
-            for (let attempts = 0; attempts < 500; attempts++) {
-                const x = Math.floor(Math.random() * mazeWidth);
-                const y = Math.floor(Math.random() * mazeHeight);
-                if (maze[y][x] !== PATH) continue;
-                if ((x === player.x && y === player.y) || (x === exit.x && y === exit.y)) continue;
-                if (enemies.some(e => e.x === x && e.y === y)) continue;
-                if (treasures.some(t => t.x === x && t.y === y)) continue;
-                if (keys.some(k => k.x === x && k.y === y)) continue;
-                return { x, y };
-            }
-            return { x: 1, y: 1 };
+        // Occasionally hide an extra life well off the direct route, so fetching it is a real detour
+        function placeExtraLife() {
+            extraLife = null;
+            if (Math.random() >= EXTRA_LIFE_CHANCE) return;
+            const fromStart = distancesFrom(maze, player.x, player.y);
+            const fromExit = distancesFrom(maze, exit.x, exit.y);
+            const detour = c => fromStart[c.y][c.x] + fromExit[c.y][c.x];
+            const cells = freePathCells(c => fromStart[c.y][c.x] >= 0).sort((a, b) => detour(b) - detour(a));
+            if (cells.length === 0) return;
+            extraLife = cells[randInt(0, Math.floor(cells.length / 4))];
         }
         
         // Animation loop for continuous visual effects
@@ -1220,6 +1553,7 @@
         document.getElementById('right-btn').addEventListener('click', () => movePlayer(1, 0));
         document.getElementById('reset-btn').addEventListener('click', resetGame);
         document.getElementById('shatter-btn').addEventListener('click', () => { // New button for Rune Shatter
+            if (!gameStarted) return;
             if (wallBreakUses > 0) {
                 wallBreakModeActive = !wallBreakModeActive; // Toggle mode
                 if (wallBreakModeActive) {
@@ -1236,6 +1570,8 @@
 
         // Reset game function
         function resetGame() {
+            clearTimeout(gameOverTimeout); // a manual reset must not be followed by the game-over one
+            gameOverTimeout = null;
             clearInterval(shiftingInterval);
             shiftingInterval = null; // Reset interval ID
             if (enemyMoveInterval) { clearInterval(enemyMoveInterval); enemyMoveInterval = null; }
@@ -1254,6 +1590,8 @@
             treasures = [];
             totalTreasuresCollected = 0;
             collectedTreasureTypes = new Set();
+            lives = START_LIVES;
+            catchFlashUntil = 0;
             keys = [];
             keysCollected = new Set();
             keysRequired = 0;
@@ -1261,14 +1599,14 @@
             const tl = document.getElementById('treasure-list');
             if (tl) tl.innerHTML = '';
             updateWallBreakDisplay();
-            showMessage("Game Reset! Press an arrow key to start.", 3000);
             initGame(); // Re-initialize the game
+            showMessage("Game Reset! Press an arrow key to start.", 3000);
         }
 
         // Initial game setup on window load
         window.onload = function () {
             initGame();
-            showMessage("Navigate the maze with arrow keys. Reach the magenta square! (Space/S for Rune Shatter, R to reset)", 5000);
+            showMessage("Arrow keys move. Space (or the S button on touch) arms Rune Shatter, then pick a wall. R resets. Reach the gold exit!", 6000);
         };
     </script>
 </body>

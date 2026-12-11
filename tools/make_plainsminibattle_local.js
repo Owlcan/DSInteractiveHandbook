@@ -79,7 +79,7 @@ html = html.replace(
 html = replaceAll(
   html,
   "video.src = 'https://ik.imagekit.io/owlcan/deregame/gameintro.mp4';",
-  `video.src = '${BASE}/vidu-video-2906609577730410.mp4';`
+  `video.src = '${BASE}/gameintro.mp4';`
 );
 
 // Party sprite loading: replace the "try multiple month folders" remote loader with local sprites.

@@ -1,884 +1,3325 @@
-<div id="gameContainer" style="position:fixed; inset:0; width:100vw; height:100vh; background:black; overflow:hidden; display:flex; align-items:center; justify-content:center;">
-  <canvas id="gameCanvasEl" style="display:block; background:transparent; width:100vw; height:calc(100vw * 4 / 3); max-height:100vh; max-width:calc(100vh * 3 / 4); box-shadow:0 0 32px #222,0 0 0 4px #fffbe0cc;"></canvas>
-  <!-- Health bar replaces livesEl -->
-  <div id="healthBarContainer" style="position:absolute; top:20px; left:20px; height:28px; width:360px; z-index:10; white-space:nowrap; overflow:hidden;"></div>
-  <div id="scoreEl" style="position:absolute; top:54px; left:20px; color:white; font-size:20px; font-family:Arial;">Score: 0</div>
-  <button id="pauseBtn" style="position:absolute; top:20px; right:20px; padding:8px 14px; font-size:18px; background:rgba(255,215,0,0.95); border:none; border-radius:10px; cursor:pointer;">Pause</button>
-  <div id="pausedEl" hidden style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:white; font-size:44px; font-family:Arial; text-align:center; text-shadow:0 0 18px rgba(255,255,255,0.45);">
-    Paused<br>
-    <span style="font-size:18px; opacity:0.85">Press P or click Pause</span>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pam Platformer</title>
+<style>
+  html, body { margin:0; height:100%; background:#000; overflow:hidden; font-family:Arial, Helvetica, sans-serif; }
+  #gameContainer { position:fixed; inset:0; background:#000; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  #gameCanvasEl { display:block; background:#000; box-shadow:0 0 32px #222, 0 0 0 4px #fffbe0cc; }
+  .hud { position:absolute; z-index:10; color:#fff; text-shadow:0 2px 4px #000, 0 0 8px #000; pointer-events:none; }
+  #healthBarContainer { top:20px; left:20px; height:28px; width:360px; white-space:nowrap; overflow:hidden; }
+  #scoreEl { top:54px; left:20px; font-size:20px; }
+  #stageEl { top:80px; left:20px; font-size:15px; color:#ffe066; font-weight:bold; letter-spacing:0.5px; }
+  #candyEl { top:102px; left:20px; font-size:17px; display:flex; align-items:center; gap:6px; }
+  #candyEl img { width:24px; height:24px; border-radius:50%; border:2px solid #ffd700; object-fit:cover; background:#fff; }
+  #powerEl { top:134px; left:20px; display:flex; gap:8px; }
+  #powerEl img { width:36px; height:36px; object-fit:contain; filter:drop-shadow(0 0 6px #ffd700); }
+  #pauseBtn { position:absolute; top:20px; right:20px; z-index:20; padding:8px 14px; font-size:18px; background:rgba(255,215,0,0.95); border:none; border-radius:10px; cursor:pointer; }
+  #pausedEl { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:30; color:white; font-size:44px; text-align:center; text-shadow:0 0 18px rgba(255,255,255,0.45); display:flex; flex-direction:column; align-items:center; }
+  #pausedEl[hidden] { display:none; }
+  #pausedEl .hint { font-size:18px; opacity:0.85; }
+  #pausedEl .controls { font-size:14px; opacity:0.8; margin-top:14px; line-height:1.6; }
+  #gameOverEl { position:absolute; inset:0; background:rgba(0,0,0,0.85); z-index:100; display:none; flex-direction:column; align-items:center; justify-content:center; }
+  #gameOverImg { max-width:80vw; max-height:40vh; border-radius:24px; box-shadow:0 0 32px gold, 0 0 8px #fff; margin-bottom:18px; }
+  #gameOverStats { color:#ffe066; font-size:20px; margin-bottom:22px; text-align:center; line-height:1.5; text-shadow:0 2px 6px #000; }
+  .goldBtn { font-family:inherit; background:linear-gradient(90deg,#ffe066 0%,#ffd700 50%,#fffbe0 100%); color:#b8860b; border:none; font-weight:bold; cursor:pointer; text-shadow:0 2px 8px #fffbe0, 0 0 2px #ffd700; transition:transform 0.1s; }
+  .goldBtn:hover { transform:scale(1.05); }
+  #restartBtn { padding:18px 54px; font-size:2.2rem; border-radius:18px; box-shadow:0 4px 24px #ffd70099, 0 1px 2px #fff; }
+  #titleScreen { position:fixed; inset:0; background:rgba(0,0,0,0.97); z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  #titleImg { height:100vh; width:auto; max-width:100vw; object-fit:cover; display:block; margin:0 auto; border:8px solid #FFD700; box-shadow:0 0 48px 12px #FFD70099, 0 0 0 12px #fffbe0cc inset; border-radius:32px; box-sizing:border-box; }
+  #playBtn { position:absolute; left:50%; bottom:9vh; transform:translateX(-50%); padding:22px 70px; font-size:2.5rem; border-radius:22px; box-shadow:0 4px 32px #ffd70099, 0 1px 2px #fff; font-variant:small-caps; letter-spacing:2px; z-index:2; }
+  #playBtn:hover { transform:translateX(-50%) scale(1.05); }
+  #titleHint { position:absolute; left:50%; bottom:2.5vh; transform:translateX(-50%); z-index:2; color:#fffbe0; font-size:14px; text-align:center; background:rgba(0,0,0,0.6); padding:8px 16px; border-radius:12px; white-space:nowrap; }
+  @keyframes sparkle { 0%{box-shadow:0 0 8px #ffd700,0 0 2px #fff;} 50%{box-shadow:0 0 18px #fffbe0,0 0 8px #ffd700;} 100%{box-shadow:0 0 8px #ffd700,0 0 2px #fff;} }
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <canvas id="gameCanvasEl"></canvas>
+  <div id="healthBarContainer" class="hud"></div>
+  <div id="scoreEl" class="hud">Score: 0</div>
+  <div id="stageEl" class="hud"></div>
+  <div id="candyEl" class="hud"><img id="candyIcon" alt="" src="../assets/images/candies/diapercookie.webp"><span id="candyCount">× 0</span></div>
+  <div id="powerEl" class="hud"></div>
+  <button id="pauseBtn">Pause</button>
+  <div id="pausedEl" hidden>
+    Paused
+    <span class="hint">Press P or click Pause</span>
+    <div class="controls">
+      Move: A/D or ←/→ &nbsp;·&nbsp; Jump: Space/W/↑ (hold = higher)<br>
+      Run: Shift &nbsp;·&nbsp; Drop through cloud: ↓ + Jump &nbsp;·&nbsp; Throw/Cast (Dere Crescent / Holy Hands): F &nbsp;·&nbsp; Mute: M
+    </div>
   </div>
-  <!-- New Game Over Overlay -->
-  <div id="gameOverEl" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; display:none;">
-    <img id="gameOverImg" src="deregameover.webp" alt="Game Over" style="max-width:80vw; max-height:40vh; border-radius:24px; box-shadow:0 0 32px gold,0 0 8px #fff; margin-bottom:32px;" />
-    <button id="restartBtn" style="padding:18px 54px; font-size:2.2rem; font-family:inherit; background:linear-gradient(90deg,#ffe066 0%,#ffd700 50%,#fffbe0 100%); color:#b8860b; border:none; border-radius:18px; box-shadow:0 4px 24px #ffd70099,0 1px 2px #fff; font-weight:bold; cursor:pointer; text-shadow:0 2px 8px #fffbe0,0 0 2px #ffd700; transition:transform 0.1s;">Restart</button>
+  <div id="gameOverEl">
+    <img id="gameOverImg" src="deregameover.webp" alt="Game Over">
+    <div id="gameOverStats"></div>
+    <button id="restartBtn" class="goldBtn">Restart</button>
   </div>
-
-  <!-- Title Screen Overlay -->
-  <div id="titleScreen" style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.97); z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-    <div id="titleScreen" style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.97); z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-    <img src="pamplatformer.webp" alt="Pam Platformer" style="height:100vh; width:auto; max-width:100vw; object-fit:cover; display:block; margin:0 auto; border:8px solid #FFD700; box-shadow:0 0 48px 12px #FFD70099,0 0 0 12px #fffbe0cc inset; border-radius:32px;" />
-    <button id="playBtn" style="position:absolute; left:50%; bottom:7vh; transform:translateX(-50%); padding:22px 70px; font-size:2.5rem; font-family:inherit; background:linear-gradient(90deg,#ffe066 0%,#ffd700 50%,#fffbe0 100%); color:#b8860b; border:none; border-radius:22px; box-shadow:0 4px 32px #ffd70099,0 1px 2px #fff; font-weight:bold; cursor:pointer; text-shadow:0 2px 12px #fffbe0,0 0 2px #ffd700; font-variant:small-caps; letter-spacing:2px; transition:transform 0.1s; z-index:2;">Play</button>
+  <div id="titleScreen">
+    <img id="titleImg" src="pamplatformer.webp" alt="Pam Platformer">
+    <button id="playBtn" class="goldBtn">Play</button>
+    <div id="titleHint">Move: A/D · Jump: Space (hold for height) · Run: Shift · Throw: F · Stomp darklings! · Pause: P</div>
   </div>
 </div>
 
 <script>
-  const canvas = document.getElementById('gameCanvasEl');
+(() => {
+  'use strict';
+
+  // ===================== DOM =====================
+  const $ = id => document.getElementById(id);
+  const canvas = $('gameCanvasEl');
   const ctx = canvas.getContext('2d');
+  const scoreEl = $('scoreEl'), stageEl = $('stageEl'), candyCountEl = $('candyCount'), candyIconEl = $('candyIcon'), powerEl = $('powerEl');
+  const pauseBtn = $('pauseBtn'), pausedEl = $('pausedEl'), gameOverEl = $('gameOverEl'), gameOverStats = $('gameOverStats');
+  const restartBtn = $('restartBtn'), titleScreen = $('titleScreen'), playBtn = $('playBtn');
+  const healthBarContainer = $('healthBarContainer');
 
-  const livesEl = document.getElementById('livesEl');
-  const scoreEl = document.getElementById('scoreEl');
-  const pauseBtn = document.getElementById('pauseBtn');
-  const pausedEl = document.getElementById('pausedEl');
-  const gameOverEl = document.getElementById('gameOverEl');
-  // Ensure game over screen is hidden at start
-  if (gameOverEl) gameOverEl.style.display = 'none';
+  // ===================== ASSET PATHS =====================
+  const ASSETS = '../assets/';
+  const TD = ASSETS + 'images/expeditionandgames/towerD/';
+  const CANDY_DIR = ASSETS + 'images/candies/';
+  const DIAPER_DIR = ASSETS + 'images/expeditionandgames/diaperclicker/';
+  const PLAINS_DIR = ASSETS + 'images/expeditionandgames/backgroundandforeground/';
+  const MUSIC_DIR = ASSETS + 'audio/RPG Music/';
+  const SFX_DIR = ASSETS + 'audio/';
+  const PP_DIR = ASSETS + 'images/expeditionandgames/pampplatformer/';
+  const TEX_DIR = PP_DIR + 'textures/';
+  const MAP_MUSIC = ASSETS + 'audio/World Map Music/';
 
-  const gameContainerEl = document.getElementById('gameContainer');
-  const viewport = { w: 0, h: 0, dpr: 1 };
-      
-  // Game state
-  let lives = 3;
-  let gameRunning = true;
-  let paused = false;
-  let camera = { x: 0, y: 0 };
+  const ART = {
+    player: 'magiduel (10).webp',
+    space: 'space.webp',
+    vortex: TD + 'vortex.webp',
+    plains: [1, 2, 3, 4].map(i => PLAINS_DIR + 'BG' + i + '.png'),
+    checkpointOff: CANDY_DIR + 'schoolcrestcoin (white).webp',
+    checkpointOn: CANDY_DIR + 'schoolcrestcoin (glimmeringmint).webp',
+    goal: DIAPER_DIR + 'holydiaper.webp',
+    bolts: [1, 2, 3].map(i => TD + 'dereshot' + i + '.png'),
+    crescent: ASSETS + 'images/horizontaldereshotcharge.png',
+    enemyShots: [1, 2, 3].map(i => TD + 'darklingshot' + i + '.png'),
+    shotOrb: TD + 'darklingshot4.png',
+    shotWisp: TD + 'darklingshot5.png',
+    shotKunai: TD + 'darklingshot6.png',
+    shotStar: TD + 'darklingshot7.png',
+    shotBig: TD + 'darklingshotspecial.png',
+    impacts: [TD + 'shotimpact1.png', TD + 'shotimpact2.png', TD + 'blast1.png', TD + 'blast2.png'],
+    darkImpacts: [TD + 'alizashotimpact1.png', TD + 'alizashotimpact2.png', TD + 'darklingshotspecial.png'],
+    princess: PP_DIR + 'darkprincess1.png',
+  };
+  const TEX = Object.fromEntries([
+    'smooth_polished_inlaid_gold_black_sandstone', 'smooth_inlaid_gold_black_sandstone', 'simple_carved_gold_block',
+    'fancy_dark_scholia_door_top', 'fancy_dark_scholia_door_middle', 'fancy_dark_scholia_door_bottom',
+  ].map(n => [n, TEX_DIR + n + '.png']));
 
-  const WORLD_SCALE = 1.6; // zoom closer on the action
-  const SCORE_PER_PX = 2;
-  const EXTRA_LIFE_EVERY = 5000;
-  const RESPAWN_GRACE_FRAMES = 120;
-  let elapsedSeconds = 0;
-  let score = 0;
-  let bestClimbPx = 0;
-  let playerStartY = 0;
-  let nextExtraLifeAt = EXTRA_LIFE_EVERY;
-  let respawnGrace = 0;
-  
-  // Player
-  let player = {
-    x: 0,
-    y: 0,
-    w: 56,
-    h: 56,
-    vx: 0,
-    vy: 0,
-    speed: 6,
-    jumpPower: 16,
-    onGround: false,
-    facing: -1 // -1 = left (default), 1 = right
+  // Floating-platform art. top = walkable surface (fraction of art height), x0/x1 = solid span, baseH = default world height.
+  const PLAT_ART = {
+    land:     { src: 'groundlayer1.webp', n: [1898, 560], top: 0.18, x0: 0.07, x1: 0.93, baseH: 56 },
+    sky1:     { src: PP_DIR + 'cloudplatform1.png', n: [1530, 656], top: 0.30, x0: 0.08, x1: 0.92, baseH: 112 },
+    sky2:     { src: PP_DIR + 'cloudplatform2.png', n: [1530, 656], top: 0.30, x0: 0.09, x1: 0.91, baseH: 112 },
+    sunny1:   { src: PP_DIR + 'sunny_rainforest_platform_001.png', n: [1530, 656], top: 0.39, x0: 0.03, x1: 0.97, baseH: 118 },
+    sunny2:   { src: PP_DIR + 'sunny_rainforest_platform_002.png', n: [1530, 656], top: 0.35, x0: 0.03, x1: 0.97, baseH: 118 },
+    rainy1:   { src: PP_DIR + 'rainyjungleplatform.png', n: [1531, 656], top: 0.40, x0: 0.02, x1: 0.98, baseH: 118 },
+    rainy2:   { src: PP_DIR + 'rainyjungleplatform1.png', n: [1531, 656], top: 0.39, x0: 0.02, x1: 0.98, baseH: 118 },
+    fortress: { src: PP_DIR + 'darkfortressplatform.png', n: [2048, 512], top: 0.17, x0: 0.09, x1: 0.91, baseH: 72 },
+  };
+  // Native art sizes, used until the images finish loading.
+  const NATIVE = { player: [1179, 1868] };
+
+  // Panoramas. keep = fraction of the art height drawn (crops painted ground); bottom = screen y the art's bottom lands on.
+  const BGS = {
+    plains1: { src: ART.plains[0], keep: 0.7, bottom: 510, fill: 'rgb(21,3,1)', fillTop: 'rgb(48,70,30)' },
+    plains2: { src: ART.plains[1], keep: 0.7, bottom: 510, fill: 'rgb(21,3,1)', fillTop: 'rgb(48,70,30)' },
+    plains3: { src: ART.plains[2], keep: 0.7, bottom: 510, fill: 'rgb(21,3,1)', fillTop: 'rgb(48,70,30)' },
+    plains4: { src: ART.plains[3], keep: 0.7, bottom: 510, fill: 'rgb(21,3,1)', fillTop: 'rgb(48,70,30)' },
+    lissome: { src: PP_DIR + 'lissomeplains1.png', keep: 0.82, bottom: 520, fill: 'rgb(21,3,1)', fillTop: 'rgb(60,90,40)' },
+    sky:     { src: PP_DIR + 'horizontalskyland1.png', keep: 1, bottom: 600 },
+    sunny:   { src: PP_DIR + 'sunnyrainforest.png', keep: 1, bottom: 600 },
+    rainy:   { src: PP_DIR + 'rainyjungle.png', keep: 1, bottom: 600 },
+    fortress:{ src: PP_DIR + 'darkfortress1.png', keep: 1, bottom: 600 },
   };
 
-  // Player sprite (faces left by default)
-  const playerSprite = new Image();
-  let playerSpriteLoaded = false;
-  playerSprite.onload = () => { playerSpriteLoaded = true; };
-  playerSprite.onerror = () => { playerSpriteLoaded = false; };
-  playerSprite.src = 'magiduel (10).webp';
+  const CANDIES = [
+    'abjurationjawbreaker', 'alizaselectrickypaw', 'arachniispinnerettestringsbothflavors', 'azureharvestbar', 'barkgumchew',
+    'bellowbellysours', 'bunbunskipshopdrop', 'cantripchew', 'carrotcrumbles', 'caveswellergeode', 'chocodarkacondascales',
+    'cindertoffee', 'clockworkcrittercaramels', 'diapercookie', 'dustbunnyball', 'evocationember', 'fearfizzle',
+    'glimmeringforestmushroompop', 'goodhaulgumball', 'goodiegumdropsunshinebar', 'gravebloomjellybeans', 'grineatersgummiguts',
+    'hungoreheartbeat', 'illusionisticing', 'irontoothjawbreaker', 'juiceboxjelly', 'kittenfolkkatstongue', 'magicalrealmpop',
+    'magicaltoughtoffee', 'mistweavermints', 'naptimenougat', 'pacificationpops', 'phantomfuzzcottoncandy', 'playgroundpebbles',
+    'plushiepalgummies', 'pumpkinpatchmud', 'pupperlingpawsallflavors', 'purifiermint', 'securicareswirl', 'shadesneaktaffy',
+    'sirensscalesuckers', 'sleepersucker', 'timeouttaffy', 'ultradrymarshmallow', 'ultradrypowerbar', 'voidpuppoprocks',
+    'whisperingwraithfudge',
+  ].map(n => CANDY_DIR + n + '.webp');
 
-  // Platform images
-  const platformImgGround = new Image();
-  const platformImgCloud = new Image();
-  let platformImgGroundLoaded = false;
-  let platformImgCloudLoaded = false;
-  const platformDims = {
-    land: { w: 320, h: 64 },
-    cloud: { w: 256, h: 64 }
+  const POWERUPS = {
+    heal:   { src: DIAPER_DIR + 'whitediaper.webp',          name: 'Fresh Diaper',     desc: '+1 Health',           weight: 3 },
+    shield: { src: DIAPER_DIR + 'holydiaper.webp',           name: 'Holy Padding',     desc: 'Blocks one hit',      weight: 2 },
+    double: { src: DIAPER_DIR + 'puppamps.webp',             name: 'Pup Pamps',        desc: 'Double jump!',        weight: 2 },
+    bolt:   { src: DIAPER_DIR + 'holyghosthands.webp',       name: 'Holy Hands',       desc: 'Press F to cast',     weight: 2 },
+    crescent: { src: ART.crescent,                           name: 'Dere Crescent',    desc: 'F: hurl crescents',   weight: 2 },
+    star:   { src: DIAPER_DIR + 'prettyprincessdiaper.webp', name: 'Princess Padding', desc: 'Invincible!',         weight: 1 },
   };
-  // Desired on-screen (world) platform size caps. Art will be uniformly scaled down to fit.
-  const platformTarget = {
-    land: { w: 280, h: 56 },
-    cloud: { w: 260, h: 56 }
-  };
-  let platformsSizedFromArt = false;
+  const WEAPONS = ['bolt', 'crescent'];
 
-  function getPlatformScale(kind) {
-    const nativeW = platformDims[kind]?.w || 1;
-    const nativeH = platformDims[kind]?.h || 1;
-    const targetW = platformTarget[kind]?.w || nativeW;
-    const targetH = platformTarget[kind]?.h || nativeH;
-    // Uniform scale; can shrink but never enlarge.
-    return Math.min(1, targetW / nativeW, targetH / nativeH);
+  // Darkling roster (names from Old War Defense). a = sprite aspect (w/h), h = world height.
+  // ai: walk | hop | ghost (phases out) | spit (shoots). armored = 2 stomps, spiky = can't be stomped.
+  const MOBS = [
+    { n: 1,  name: 'Darkling Skitterer',  h: 58, a: 0.573, speed: 1.3, ai: 'walk',  tier: 0 },
+    { n: 2,  name: 'Darkling Shambler',   h: 54, a: 1,     speed: 0.8, ai: 'walk',  tier: 0 },
+    { n: 3,  name: 'Shadowy Vesper',      h: 52, a: 1,     speed: 1.0, ai: 'hop',   tier: 0 },
+    { n: 5,  name: 'Hasting Shambler',    h: 54, a: 1,     speed: 1.7, ai: 'walk',  tier: 0 },
+    { n: 10, name: 'Vesper Swarm',        h: 46, a: 1,     speed: 1.2, ai: 'hop',   tier: 0 },
+    { n: 23, name: 'Void Reaper',         h: 36, a: 1.14,  speed: 1.6, ai: 'hop',   tier: 0 },
+    { n: 25, name: 'Crimson Mauler',      h: 44, a: 0.622, speed: 1.9, ai: 'walk',  tier: 0 },
+    { n: 4,  name: 'Darkling Brute',      h: 62, a: 1,     speed: 0.7, ai: 'walk',  tier: 1, armored: true },
+    { n: 6,  name: 'Plated Skitterer',    h: 50, a: 1,     speed: 1.4, ai: 'walk',  tier: 1, armored: true },
+    { n: 7,  name: 'Greater Vesper',      h: 56, a: 1,     speed: 1.0, ai: 'hop',   tier: 1 },
+    { n: 8,  name: 'Alpha Skitterer',     h: 46, a: 1,     speed: 2.1, ai: 'walk',  tier: 1 },
+    { n: 11, name: 'Darkling Sapper',     h: 50, a: 1,     speed: 2.3, ai: 'walk',  tier: 1 },
+    { n: 12, name: 'Phantasmal Darkling', h: 54, a: 1,     speed: 0.9, ai: 'ghost', tier: 1 },
+    { n: 14, name: 'Acid Spitter',        h: 56, a: 1.14,  speed: 0.6, ai: 'spit',  tier: 1 },
+    { n: 15, name: 'Obsidian Stalker',    h: 48, a: 1.23,  speed: 1.4, ai: 'walk',  tier: 1 },
+    { n: 19, name: 'Dusk Hunter',         h: 58, a: 1.06,  speed: 1.5, ai: 'walk',  tier: 1 },
+    { n: 21, name: 'Midnight Reaper',     h: 60, a: 0.753, speed: 1.3, ai: 'walk',  tier: 1, spiky: true },
+    { n: 24, name: 'Ethereal Phantom',    h: 40, a: 0.84,  speed: 1.2, ai: 'ghost', tier: 1 },
+    { n: 9,  name: 'Hulking Shambler',    h: 66, a: 1,     speed: 0.8, ai: 'walk',  tier: 2, armored: true },
+    { n: 13, name: 'Shadow Lurker',       h: 54, a: 1,     speed: 1.4, ai: 'ghost', tier: 2 },
+    { n: 16, name: 'Shadow Prowler',      h: 72, a: 0.646, speed: 1.2, ai: 'walk',  tier: 2 },
+    { n: 17, name: 'Shadow Wing',         h: 64, a: 1.05,  speed: 1.1, ai: 'hop',   tier: 2, armored: true },
+    { n: 18, name: 'Void Striker',        h: 60, a: 1.0,   speed: 1.9, ai: 'walk',  tier: 2 },
+    { n: 20, name: 'Abyssal Wraith',      h: 50, a: 1.25,  speed: 1.6, ai: 'spit',  tier: 2 },
+    { n: 22, name: 'Shade Assassin',      h: 64, a: 0.721, speed: 1.5, ai: 'walk',  tier: 2, spiky: true },
+    { n: 26, name: 'Shadow Juggernaut',   h: 76, a: 1.12,  speed: 0.6, ai: 'walk',  tier: 2, armored: true },
+  ].map(m => ({ ...m, src: TD + 'darklingmob' + m.n + '.png' }));
+
+  const FLYERS = [
+    { n: 1,  name: 'Storm Wing',     a: 1.17, tier: 0 }, { n: 2,  name: 'Nightmare Flyer', a: 1.2,  tier: 0 },
+    { n: 3,  name: 'Venom Wing',     a: 1.22, tier: 0 }, { n: 4,  name: 'Spectral Flyer',  a: 1.61, tier: 0 },
+    { n: 5,  name: 'Crimson Wing',   a: 1.13, tier: 1 }, { n: 6,  name: 'Frost Wing',      a: 1.26, tier: 1 },
+    { n: 7,  name: 'Plague Flyer',   a: 1.12, tier: 1 }, { n: 8,  name: 'Ember Wing',      a: 1.14, tier: 1 },
+    { n: 9,  name: 'Void Wing',      a: 1.15, tier: 2 }, { n: 10, name: 'Arcane Flyer',    a: 1.14, tier: 2 },
+    { n: 11, name: 'Ancient Wing',   a: 1.61, tier: 2 }, { n: 12, name: 'Apex Flyer',      a: 1.02, tier: 2 },
+  ].map(f => ({ ...f, h: 64, faces: 1, src: TD + 'darklingflyer' + f.n + '.png' }))
+   .concat([{ n: 27, name: 'Doom Flyer', a: 0.736, h: 62, faces: 0, tier: 1, src: TD + 'darklingmob27.png' }]);
+
+  // Mid-bosses harvested from Old War Defense; each gets a simple readable pattern.
+  // pool: which world's arena they appear in (ground arenas vs. the open-sky arena).
+  const BOSSES = [
+    { n: 1,  name: 'Darkling Shadowmancer', pattern: 'caster',   shot: ART.shotOrb,   pool: 'sky' },
+    { n: 2,  name: 'Darkling Corruptor',    pattern: 'hopper',   pool: 'ground' },
+    { n: 3,  name: 'Charging Brute',        pattern: 'charger',  pool: 'ground' },
+    { n: 4,  name: 'Vile Summoner',         pattern: 'summoner', shot: ART.shotKunai, pool: 'ground' },
+    { n: 5,  name: 'Hoarfrost Darkling',    pattern: 'caster',   shot: ART.shotStar,  pool: 'sky' },
+    { n: 6,  name: 'Void Manipulator',      pattern: 'summoner', shot: ART.shotOrb,   pool: 'ground' },
+    { n: 7,  name: 'Plague Harbinger',      pattern: 'hopper',   pool: 'ground' },
+    { n: 8,  name: 'Wraith Lord',           pattern: 'phantom',  pool: 'ground' },
+    { n: 9,  name: 'Terror Knight',         pattern: 'charger',  pool: 'ground' },
+    { n: 10, name: 'Blight Sorcerer',       pattern: 'caster',   shot: ART.shotKunai, pool: 'sky' },
+    { n: 11, name: 'Death Stalker',         pattern: 'phantom',  pool: 'ground' },
+    { n: 12, name: 'Doom Herald',           pattern: 'herald',   shot: ART.shotStar,  pool: 'sky' },
+  ].map(b => ({ ...b, a: 1, src: TD + 'darkmidboss' + b.n + '.png', shot: b.shot || ART.shotWisp }))
+   .concat([
+     { name: 'Apex Flyer, Sky Tyrant', pattern: 'herald', pool: 'sky', a: 1.02, facesRight: true, src: TD + 'darklingflyer12.png', shot: ART.shotOrb },
+     { name: 'Ancient Wing',           pattern: 'caster', pool: 'sky', a: 1.61, facesRight: true, src: TD + 'darklingflyer11.png', shot: ART.shotWisp },
+   ]);
+  const PRINCESS = { name: 'The Dark Princess', pattern: 'slasher', pool: 'princess', a: 174 / 251, src: ART.princess, shot: ART.crescent };
+
+  // The Darkling Empress, one fight per world. Later fights transform her mid-battle.
+  const EMP = n => PP_DIR + 'empress' + n + '.webp';
+  const EMPRESS_FIGHTS = [
+    [{ src: EMP(2), a: 437 / 560, name: 'The Darkling Empress', hp: 4, moves: ['volley', 'summon', 'darts'] }],
+    [{ src: EMP(3), a: 488 / 560, name: 'The Darkling Empress, Bladed', hp: 4, moves: ['volley', 'swordwave', 'summon', 'darts'] }],
+    [
+      { src: EMP(4), a: 551 / 560, name: 'The Darkling Empress', hp: 3, moves: ['volley', 'summon', 'crownrain'] },
+      { src: EMP(5), a: 560 / 549, name: 'The Empress Ascendant', hp: 3, moves: ['crownrain', 'swordwave', 'volley', 'darts'], title: 'THE EMPRESS ASCENDS!' },
+    ],
+    [
+      { src: EMP(6), a: 760 / 486, name: 'The Empress, Armored in Night', hp: 4, moves: ['swordwave', 'volley', 'crownrain', 'summon'] },
+      { src: EMP(7), a: 760 / 529, name: 'The Empress Dragon', hp: 4, dragon: true, facesRight: true, title: 'DRAGON FORM!' },
+    ],
+  ];
+
+  const BOSS_HINTS = {
+    charger: 'Leap over its charge, then stomp it while it\'s dazed!',
+    hopper: 'Jump the shockwaves! It tires out after a big leap.',
+    caster: 'Dodge the volleys. It lands to rest — that\'s your chance!',
+    summoner: 'It teleports and calls minions. Stomp it when it appears!',
+    phantom: 'Watch for its shadow, dodge the drop, then stomp!',
+    herald: 'It dive-bombs you. Stomp it while it\'s stuck in the ground!',
+    slasher: 'GREEN slashes: jump them! PURPLE slashes: stay low! Stomp her when she rests.',
+    empress: 'Survive her court magic — stomp her when she falls exhausted to the floor!',
+    dragon: 'Take to the high platforms when she charges. Stomp her after she slams down!',
+  };
+
+  const TRACKS = {
+    boss: [MUSIC_DIR + '(BOSS)Face Your Foes; Face Your Fears.mp3', MUSIC_DIR + '(BOSS)ShadowDuel.mp3'],
+    princess: MUSIC_DIR + '(BOSS)Unsettling Confrontation.mp3',
+    empress: MUSIC_DIR + '(BOSS)Stand Ready for My Arrival, Fools.mp3',
+    dragon: MUSIC_DIR + '(BOSS)Sound! The War Horn Blares.mp3',
+    castle: [MAP_MUSIC + 'A Jaunting Race Through a Dark Place.mp3', MAP_MUSIC + 'A Mystery Somewhere Deep and Dark.mp3',
+      MAP_MUSIC + 'The Only Thing Feared by the Dark.mp3', MAP_MUSIC + 'In the Shadows of Her Forgotten Nursery.mp3'],
+    clear: MUSIC_DIR + 'Fanfare of Triumph.mp3',
+  };
+
+  // floor: ground (tiled grass strip) | chain (row of floating-platform art) | clouds (sky zones: clouds only)
+  const WORLDS = [
+    {
+      key: 'plains', name: 'Lissome Plains',
+      v: { bg: 'space', floor: 'ground', plats: ['sky1', 'sky2', 'land', 'land'], music: 'The Day When I Will Recap You.mp3',
+        names: ['Starlit Nursery Spire', 'Nap-Time Nebula', 'Padded Sky Ladder', 'Moonmilk Heights', 'Lullaby Stairway', 'Twinkle-Toes Tower'] },
+      h: { bgs: ['lissome', 'plains1', 'plains2', 'plains3', 'plains4'], floor: 'ground', plats: ['land', 'sky1', 'sky2'], music: MUSIC_DIR + 'Bravery_Rises.mp3',
+        names: ['Lissome Plains Dash', 'Bunbun Meadow Run', 'Playground Pebble Path', 'Bluebell Ramble', 'Picnic Prairie Sprint', 'Tumbletuft Trail'] },
+      arena: { bg: 'vortex', floor: 'ground', pool: 'ground' },
+    },
+    {
+      key: 'sky', name: 'Skyward Reach',
+      v: { bg: 'sky', floor: 'clouds', plats: ['sky1', 'sky2'], music: MAP_MUSIC + 'Climb, Climb, Climb!.mp3',
+        names: ['Cloudstep Climb', 'The Upper Air', 'Billowtop Ascent', 'Stairway of Fluff'] },
+      h: { bgs: ['sky'], floor: 'clouds', plats: ['sky1', 'sky2'], music: MAP_MUSIC + "Sky's Cieling_ Where There Is No Night Or Day.mp3",
+        names: ['Cumulus Crossing', 'Fluffcloud Flyway', 'Skyland Skip', 'The Billowing Bridge'] },
+      arena: { bg: 'sky', floor: 'clouds', pool: 'sky' },
+    },
+    {
+      key: 'rainforest', name: 'Sunlit Rainforest', chain: ['sunny1', 'sunny2'],
+      v: { bg: 'sunny', floor: 'chain', plats: ['sunny1', 'sunny2', 'sky1'], music: MAP_MUSIC + 'Dawnshore_ Sanctuary of the Star-Wood.mp3',
+        names: ['Canopy Climb', 'Sunbeam Treetops', 'The Vine-Hung Heights'] },
+      h: { bgs: ['sunny'], floor: 'chain', plats: ['sunny1', 'sunny2'], music: MAP_MUSIC + 'Japes of the Jungle.mp3',
+        names: ['Bluebloom Glade', 'Waterfall Wander', 'Sunlit Fern Run', 'Mossy Log Lane'] },
+      arena: { bg: 'sunny', floor: 'chain', pool: 'ground' },
+    },
+    {
+      key: 'jungle', name: 'Rainy Jungle', chain: ['rainy1', 'rainy2'], rain: true,
+      v: { bg: 'rainy', floor: 'chain', plats: ['rainy1', 'rainy2', 'sky2'], music: MAP_MUSIC + 'At the Cusp of Jungle and Sky.mp3',
+        names: ['Stormcanopy Ascent', 'Drizzle-Drip Heights', 'The Dripping Spire'] },
+      h: { bgs: ['rainy'], floor: 'chain', plats: ['rainy1', 'rainy2'], music: MAP_MUSIC + 'Battlefield Forest.mp3',
+        names: ['Monsoon March', 'Puddlejump Jungle', 'Thunderfern Trail', 'Soggy Sock Swamp'] },
+      arena: { bg: 'rainy', floor: 'chain', pool: 'princess' },
+    },
+  ];
+  const CASTLE_NAMES = ['Obsidian Gatehouse', 'Halls of the Hushed Crown', 'Voidfall Ramparts', 'The Weeping Spires', 'Throne-Road of Night'];
+  const STAGE_TYPES = ['vertical', 'horizontal', 'boss', 'castle', 'empress'];
+  const STAGE_ICONS = { vertical: '▲', horizontal: '►', boss: '☠', castle: '♜', empress: '♛' };
+  // Multiply tints for the plains by loop: day, sunset, dusk, night.
+  const TINTS = [null, 'rgb(255,190,140)', 'rgb(200,165,255)', 'rgb(95,115,195)'];
+
+  // ===================== TUNING =====================
+  const VIEW_W = 1040, VIEW_H = 585;
+  const FLOOR_Y = 470;              // ground surface for horizontal stages & boss arenas
+  const V_LEVEL_W = VIEW_W;         // vertical stages are wide and scroll upward only
+  const GROUND_ART_H = 150, GROUND_INSET = 30;
+  const GRAV_UP = 0.42, GRAV_DOWN = 0.85, MAX_FALL = 13;
+  const JUMP_V = 14.2, DOUBLE_V = 12.4, WALK = 5.2, RUN = 7.4;
+  const CANDIES_PER_HEAL = 25;
+  const EXTRA_HEALTH_EVERY = 10000;
+  const RESPAWN_GRACE = 120, HIT_INVULN = 90, STAR_FRAMES = 600;
+  const GROUND_DARK = 'rgb(21,3,1)';
+  const SKY = 'rgb(126,168,214)';
+
+  // ===================== UTIL =====================
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  function circleHitsRect(cx, cy, r, b) {
+    const nx = clamp(cx, b.x, b.x + b.w), ny = clamp(cy, b.y, b.y + b.h);
+    return (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny) < r * r;
   }
-
-  function getScaledPlatformDims(kind) {
-    const scale = getPlatformScale(kind);
-    return {
-      w: Math.max(1, Math.round(platformDims[kind].w * scale)),
-      h: Math.max(1, Math.round(platformDims[kind].h * scale)),
-      scale
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
-
-  function buildStartingPlatform() {
-    const startDims = getScaledPlatformDims('land');
-    startingPlatform = {
-      x: viewport.w / 2 - (startDims.w / 2),
-      y: viewport.h - (startDims.h + 40),
-      w: startDims.w,
-      h: startDims.h,
-      kind: 'land',
-      scale: startDims.scale,
-      color: '#90EE90',
-      isStarting: true
-    };
-    return startingPlatform;
+  // rng = seeded (level generation); rand = live gameplay randomness.
+  let rng = Math.random;
+  const R = (a, b) => a + rng() * (b - a);
+  const RI = (a, b) => Math.floor(R(a, b + 1));
+  const chance = p => rng() < p;
+  const pick = arr => arr[Math.floor(rng() * arr.length)];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const rpick = arr => arr[Math.floor(Math.random() * arr.length)];
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+    return arr;
   }
 
-  function populatePlatformsFromStart() {
-    if (!startingPlatform) buildStartingPlatform();
-    platforms = [startingPlatform];
+  // ===================== IMAGES & SPRITE CACHE =====================
+  const images = {};
+  function getImg(src) {
+    let im = images[src];
+    if (!im) { im = new Image(); im.decoding = 'async'; im.src = encodeURI(src); images[src] = im; }
+    return im;
+  }
+  const imgReady = im => !!im && im.complete && im.naturalWidth > 0;
+  function nativeDims(key) {
+    const im = getImg(ART[key]);
+    return imgReady(im) ? [im.naturalWidth, im.naturalHeight] : NATIVE[key];
+  }
 
-    let prev = startingPlatform;
-    let y = (viewport.h - 50) - 140;
-    for (let i = 1; i <= 26; i++) {
-      const step = Math.round(randRange(120, 190));
-      y -= step;
-      const p = createPlatform(y, prev, i);
-      platforms.push(p);
-      prev = p;
+  // Pre-scaled sprites (with optional outline/glow) so dark darklings read on any backdrop and big art draws cheaply.
+  // fx: 'none' | 'glow|color' | 'outline|color|radius' | 'silhouette|color' | 'coin|ringColor' | 'pixel' (crisp textures) | 'hue|color' (recolor)
+  const spriteCache = new Map();
+  function cachedSprite(src, w, h, fx = 'none') {
+    const im = getImg(src);
+    if (!imgReady(im)) return null;
+    w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+    const key = src + '|' + w + '|' + h + '|' + fx;
+    let c = spriteCache.get(key);
+    if (c) return c;
+    const k = renderScale * viewport.dpr;
+    const [kind, color, rad] = fx.split('|');
+    const outlineR = +rad || 2;
+    const pad = kind === 'outline' ? outlineR + 2 : kind === 'glow' ? 10 : 0;
+    const cw = Math.max(1, Math.ceil((w + pad * 2) * k)), ch = Math.max(1, Math.ceil((h + pad * 2) * k));
+    const cv = document.createElement('canvas');
+    cv.width = cw; cv.height = ch;
+    const g = cv.getContext('2d');
+    const ox = pad * k, oy = pad * k, dw = w * k, dh = h * k;
+    if (kind === 'outline' || kind === 'silhouette') {
+      const sil = document.createElement('canvas');
+      sil.width = cw; sil.height = ch;
+      const s = sil.getContext('2d');
+      s.drawImage(im, ox, oy, dw, dh);
+      s.globalCompositeOperation = 'source-in';
+      s.fillStyle = color || '#fff';
+      s.fillRect(0, 0, cw, ch);
+      if (kind === 'silhouette') {
+        g.drawImage(sil, 0, 0);
+      } else {
+        const r = outlineR * k;
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.drawImage(sil, Math.cos(a) * r, Math.sin(a) * r); }
+        g.drawImage(im, ox, oy, dw, dh);
+      }
+    } else if (kind === 'glow') {
+      g.shadowColor = color || 'gold';
+      g.shadowBlur = 8 * k;
+      g.drawImage(im, ox, oy, dw, dh);
+    } else if (kind === 'coin') {
+      const rr = Math.min(cw, ch) / 2 - 1.5 * k;
+      g.save();
+      g.beginPath(); g.arc(cw / 2, ch / 2, rr, 0, Math.PI * 2); g.clip();
+      const nw = im.naturalWidth, nh = im.naturalHeight, cs = Math.min(nw, nh) * 0.78;
+      g.drawImage(im, (nw - cs) / 2, (nh - cs) / 2, cs, cs, 0, 0, cw, ch);
+      g.restore();
+      g.lineWidth = 2.2 * k; g.strokeStyle = color || '#ffd700';
+      g.beginPath(); g.arc(cw / 2, ch / 2, rr, 0, Math.PI * 2); g.stroke();
+    } else if (kind === 'pixel') {
+      g.imageSmoothingEnabled = false;
+      g.drawImage(im, 0, 0, cw, ch);
+    } else if (kind === 'hue') {
+      g.drawImage(im, ox, oy, dw, dh);
+      g.globalCompositeOperation = 'hue';
+      g.fillStyle = color || '#f0f';
+      g.fillRect(0, 0, cw, ch);
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(im, ox, oy, dw, dh);
+    } else {
+      g.drawImage(im, ox, oy, dw, dh);
     }
+    c = { cv, pad };
+    if (spriteCache.size > 1400) spriteCache.clear();
+    spriteCache.set(key, c);
+    return c;
+  }
+  function drawCached(c, x, y, w, h) {
+    ctx.drawImage(c.cv, x - c.pad, y - c.pad, w + c.pad * 2, h + c.pad * 2);
+  }
+  // Tiles a pixel texture over a world rect (only the on-screen part). tile = world size of one tile; (ax, ay) = grid anchor.
+  function drawTexRect(texKey, x, y, w, h, tile = 32, ax = x, ay = y) {
+    const t = cachedSprite(TEX[texKey], tile, tile, 'pixel');
+    if (!t) { ctx.fillStyle = '#1a1420'; ctx.fillRect(x, y, w, h); return; }
+    const x0 = Math.max(x, camera.x - tile), x1 = Math.min(x + w, camera.x + VIEW.w + tile);
+    const y0 = Math.max(y, camera.y - tile), y1 = Math.min(y + h, camera.y + VIEW.h + tile);
+    if (x1 <= x0 || y1 <= y0) return;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    const sx = x0 - ((((x0 - ax) % tile) + tile) % tile), sy = y0 - ((((y0 - ay) % tile) + tile) % tile);
+    for (let ty = sy; ty < y1; ty += tile) for (let tx = sx; tx < x1; tx += tile) ctx.drawImage(t.cv, tx, ty, tile + 0.5, tile + 0.5);
+    ctx.restore();
+  }
+  function preloadCore() {
+    [ART.player, ART.space, ART.checkpointOff, ART.checkpointOn, ART.goal, ART.crescent, ART.shotBig,
+      ART.shotOrb, ART.shotWisp, ART.shotKunai, ART.shotStar, ...ART.bolts, ...ART.enemyShots, ...ART.impacts, ...ART.darkImpacts]
+      .forEach(getImg);
+    Object.values(PLAT_ART).forEach(p => getImg(p.src));
+    Object.values(TEX).forEach(getImg);
+    MOBS.forEach(m => getImg(m.src));
+    FLYERS.forEach(f => getImg(f.src));
+    Object.values(POWERUPS).forEach(p => getImg(p.src));
   }
 
-  function respawnAtStart() {
-    // Rebuild a playable platform set so respawns are never "empty world".
-    buildStartingPlatform();
-    populatePlatformsFromStart();
-
-    player.x = startingPlatform.x + startingPlatform.w / 2 - player.w / 2;
-    player.y = startingPlatform.y - player.h + getPlatformStandInset(startingPlatform);
-    player.vx = 0;
-    player.vy = 0;
-    player.onGround = false;
-    player.facing = -1;
-
-    camera.x = 0;
-    camera.y = 0;
-
-    respawnGrace = RESPAWN_GRACE_FRAMES;
-    pellets = [];
-    pelletTimer = 0;
-  }
-
-  platformImgGround.onload = () => {
-    platformImgGroundLoaded = true;
-    platformDims.land.w = platformImgGround.naturalWidth || platformImgGround.width || platformDims.land.w;
-    platformDims.land.h = platformImgGround.naturalHeight || platformImgGround.height || platformDims.land.h;
-    if (platformImgCloudLoaded && !platformsSizedFromArt) {
-      platformsSizedFromArt = true;
-      initGame();
-    }
-  };
-  platformImgGround.onerror = () => { platformImgGroundLoaded = false; };
-  platformImgCloud.onload = () => {
-    platformImgCloudLoaded = true;
-    platformDims.cloud.w = platformImgCloud.naturalWidth || platformImgCloud.width || platformDims.cloud.w;
-    platformDims.cloud.h = platformImgCloud.naturalHeight || platformImgCloud.height || platformDims.cloud.h;
-    if (platformImgGroundLoaded && !platformsSizedFromArt) {
-      platformsSizedFromArt = true;
-      initGame();
-    }
-  };
-  platformImgCloud.onerror = () => { platformImgCloudLoaded = false; };
-  platformImgGround.src = 'groundlayer1.webp';
-  platformImgCloud.src = 'cloud1.webp';
-
-  // Background image (space.webp)
-  const bgImg = new Image();
-  let bgImgLoaded = false;
-  bgImg.onload = () => { bgImgLoaded = true; };
-  bgImg.onerror = () => { bgImgLoaded = false; };
-  bgImg.src = 'space.webp';
-  
-  // Platforms
-  let platforms = [];
-  let platformColors = ['#FFD700', '#FFA500', '#FF8C00', '#FFFF00'];
-  let startingPlatform = null; // Track the special starting platform
-
-  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-  const randRange = (min, max) => min + Math.random() * (max - min);
-
-  function getPlatformStandInset(platform) {
-    const kind = platform?.kind || (platform?.isStarting ? 'land' : 'cloud');
-    const pct = (kind === 'cloud') ? 0.25 : 0.10;
-    const h = Math.max(1, Number(platform?.h || 0));
-    return Math.max(0, Math.round(h * pct));
-  }
-
-  function createPlatform(y, prevPlatform, index) {
-    const climbed = Math.max(0, (startingPlatform?.y ?? playerStartY) - y);
-    const landChance = climbed < 1200 ? 0.7 : 0.45; // use land sections too
-    const kind = (Math.random() < landChance) ? 'land' : 'cloud';
-
-    // Uniformly shrink art (no distortion) and use that as the hitbox.
-    const dims = getScaledPlatformDims(kind);
-    const w = dims.w;
-    const h = dims.h;
-    const maxLeft = Math.max(0, viewport.w - w);
-
-    const centerX = viewport.w / 2;
-    const prevCenter = prevPlatform ? (prevPlatform.x + prevPlatform.w / 2) : centerX;
-    const drift = randRange(-260, 260);
-    const nextCenter = clamp(prevCenter + drift, w / 2, viewport.w - w / 2);
-    const x = clamp(Math.round(nextCenter - w / 2), 0, maxLeft);
-
-    return {
-      x,
-      y,
-      w,
-      h,
-      kind,
-      scale: dims.scale,
-      color: platformColors[index % platformColors.length],
-      isStarting: false
-    };
-  }
-  
-  // Pellets
-  let pellets = [];
-  let pelletTimer = 0;
-  let pelletIdCounter = 1;
-  let frameCount = 0;
-  
-  // Input
-  let keys = {};
-  
-  // Resize canvas
-  function resizeCanvas() {
-    // 3:4 aspect ratio, centered
-    let winW = window.innerWidth;
-    let winH = window.innerHeight;
-    let targetW = winW;
-    let targetH = Math.round(winW * 4 / 3);
-    if (targetH > winH) {
-      targetH = winH;
-      targetW = Math.round(winH * 3 / 4);
-    }
-    const dpr = Math.max(1, Math.floor(window.devicePixelRatio || 1));
-
-    viewport.w = targetW;
-    viewport.h = targetH;
-    viewport.dpr = dpr;
-
-    canvas.style.width = targetW + 'px';
-    canvas.style.height = targetH + 'px';
-    canvas.width = targetW * dpr;
-    canvas.height = targetH * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  resizeCanvas();
-  window.addEventListener('resize', resizeCanvas);
-  
-  // Input handlers
-  window.addEventListener('keydown', (e) => {
-    keys[e.key.toLowerCase()] = true;
-    if (e.key.toLowerCase() === 'p') {
-      togglePause();
-      e.preventDefault();
-    }
-    if (e.key === ' ') e.preventDefault();
-  });
-  
-  window.addEventListener('keyup', (e) => {
-    keys[e.key.toLowerCase()] = false;
-  });
-  
-  // --- AUDIO SYSTEM ---
-  const music = new Audio('The Day When I Will Recap You.mp3');
+  // ===================== AUDIO =====================
+  let isMuted = false;
+  let musicVolume = 0.6;
+  let musicWanted = false;
+  const music = new Audio();
   music.loop = true;
-  music.volume = 0.7;
-  let musicStarted = false;
+  music.volume = musicVolume;
+  music.preload = 'auto';
+  function playMusic(src, loop = true) {
+    musicWanted = true;
+    music.src = encodeURI(src);
+    music.loop = loop;
+    music.volume = musicVolume;
+    music.muted = isMuted;
+    music.playbackRate = 1;
+    const p = music.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+  function stopMusic() { musicWanted = false; music.pause(); }
+  function resumeMusic() { if (musicWanted && !isMuted) { const p = music.play(); if (p && p.catch) p.catch(() => {}); } }
+
+  const sampleBank = {};
+  function playSample(src, vol = 1, maxMs = 0) {
+    if (isMuted) return;
+    let base = sampleBank[src];
+    if (!base) { base = new Audio(encodeURI(src)); base.preload = 'auto'; sampleBank[src] = base; }
+    const a = base.cloneNode();
+    a.volume = clamp(vol, 0, 1);
+    const p = a.play();
+    if (p && p.catch) p.catch(() => {});
+    if (maxMs) setTimeout(() => a.pause(), maxMs);
+  }
+
+  // Tiny WebAudio synth for retro blips (jump/candy/bump) so we don't need extra asset files.
+  let actx = null;
+  function ensureAudioCtx() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+    if (actx && actx.state === 'suspended') actx.resume();
+  }
+  function synth(notes, type = 'square', vol = 0.06) {
+    if (isMuted || !actx) return;
+    let t = actx.currentTime;
+    for (const [f, d, f2] of notes) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + d + 0.02);
+      t += d;
+    }
+  }
+  const SFX = {
+    jump: () => synth([[320, 0.12, 640]], 'square', 0.03),
+    double: () => synth([[480, 0.1, 1100]], 'triangle', 0.07),
+    candy: () => synth([[988, 0.06], [1319, 0.16]], 'square', 0.035),
+    power: () => synth([[523, 0.06], [659, 0.06], [784, 0.06], [1047, 0.06], [1319, 0.14]], 'triangle', 0.08),
+    sprout: () => synth([[262, 0.06, 523], [392, 0.1, 784]], 'triangle', 0.07),
+    bump: () => synth([[140, 0.08, 90]], 'square', 0.06),
+    clank: () => synth([[880, 0.04], [440, 0.08]], 'square', 0.05),
+    stomp: () => { synth([[240, 0.1, 70]], 'triangle', 0.12); playSample(SFX_DIR + 'owlstormcrumpleplastic.wav', 0.5, 420); },
+    checkpoint: () => synth([[659, 0.08], [880, 0.08], [1175, 0.22]], 'triangle', 0.08),
+    shieldBreak: () => synth([[1200, 0.12, 250]], 'sawtooth', 0.05),
+    bolt: () => playSample(SFX_DIR + 'spellfire' + (1 + Math.floor(Math.random() * 3)) + '.mp3', 0.4),
+    slash: () => synth([[1400, 0.09, 300]], 'sawtooth', 0.035),
+    sizzle: () => synth([[600, 0.25, 80]], 'sawtooth', 0.06),
+    roar: () => { synth([[90, 0.5, 40]], 'sawtooth', 0.12); playSample(SFX_DIR + 'roundupblast.wav', 0.7); },
+    boom: () => playSample(SFX_DIR + 'roundupblast.wav', 0.6),
+    thud: () => synth([[110, 0.2, 40]], 'sawtooth', 0.09),
+    bossHit: () => { synth([[180, 0.2, 50]], 'sawtooth', 0.1); playSample(SFX_DIR + 'owlstormcrumpleplastic.wav', 0.8, 650); },
+    portal: () => synth([[523, 0.08], [784, 0.08], [1047, 0.08], [1568, 0.32]], 'triangle', 0.08),
+    extra: () => synth([[660, 0.07], [784, 0.07], [1319, 0.07], [1047, 0.07], [1175, 0.07], [1568, 0.16]], 'square', 0.045),
+    candyBag: () => playSample(SFX_DIR + 'andersholmrustlingchips.wav', 0.45, 700),
+  };
 
   const derestart = new Audio('derestart.wav');
   const gameoverSfx = new Audio('gameover.wav');
-  const derehitSounds = [
-    new Audio('derehit1.wav'),
-    new Audio('derehit2.wav'),
-    new Audio('derehit3.wav'),
-  ];
+  const derehitSounds = [new Audio('derehit1.wav'), new Audio('derehit2.wav'), new Audio('derehit3.wav')];
   const derehitRare = new Audio('derehit.wav');
+  function playEl(a) { if (isMuted) return; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); }
+  function playHitSound() { playEl(Math.random() < 0.02 ? derehitRare : rpick(derehitSounds)); }
 
-  function playHitSound() {
-    if (Math.random() < 0.02) {
-      derehitRare.currentTime = 0;
-      derehitRare.play();
+  // ===================== HEALTH BAR =====================
+  const maxHealth = 10;
+  let health = 3;
+  function updateHealthBar() {
+    healthBarContainer.innerHTML = '';
+    for (let i = 0; i < maxHealth; i++) {
+      const seg = document.createElement('div');
+      seg.style.display = 'inline-block';
+      seg.style.width = '22px';
+      seg.style.height = '22px';
+      seg.style.marginRight = '4px';
+      seg.style.borderRadius = '7px';
+      seg.style.background = i < health ? 'linear-gradient(90deg,#ff2a2a,#ff5555 60%,#ffb3b3)' : 'linear-gradient(90deg,#333,#555)';
+      seg.style.border = '2px solid #a00';
+      seg.style.boxShadow = i < health ? '0 0 8px #ff2a2a,0 0 2px #fff' : 'none';
+      if (health === maxHealth) {
+        seg.style.animation = 'sparkle 0.7s infinite linear';
+        seg.style.background = 'linear-gradient(90deg,#ff2a2a,#ffd700 60%,#fffbe0)';
+      }
+      healthBarContainer.appendChild(seg);
+    }
+  }
+  function setHealth(v) { health = clamp(v, 0, maxHealth); updateHealthBar(); }
+  const addHealth = n => setHealth(health + n);
+  const loseHealth = n => setHealth(health - n);
+
+  // ===================== VIEWPORT =====================
+  let VIEW = { w: VIEW_W, h: VIEW_H };
+  const viewport = { w: 0, h: 0, dpr: 1 };
+  let renderScale = 1;
+  function resizeCanvas() {
+    const aspect = VIEW.w / VIEW.h;
+    let w = window.innerWidth, h = Math.round(w / aspect);
+    if (h > window.innerHeight) { h = window.innerHeight; w = Math.round(h * aspect); }
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    viewport.w = w; viewport.h = h; viewport.dpr = dpr;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    renderScale = w / VIEW.w;
+    spriteCache.clear();
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  // ===================== RUN STATE =====================
+  const params = new URLSearchParams(location.search);
+  const START_STAGE = Math.max(0, (parseInt(params.get('stage'), 10) || 1) - 1);
+  const SEED_PARAM = params.has('seed') ? (parseInt(params.get('seed'), 10) >>> 0) : null;
+  let score = 0, candies = 0, nextExtraAt = EXTRA_HEALTH_EVERY;
+  let bestScore = +(localStorage.getItem('pamplatformer_best') || 0);
+  // weapon: null | 'bolt' | 'crescent' (one weapon slot; picking up the other swaps)
+  const powers = { shield: false, double: false, weapon: null };
+  let runSeed = 0, stageIndex = 0, bossOrder = {};
+  let gameRunning = false, paused = false, frame = 0, shake = 0;
+  const camera = { x: 0, y: 0 };
+  let G = null; // current stage
+
+  const player = {
+    x: 0, y: 0, w: 34, h: 54, vx: 0, vy: 0, prevY: 0,
+    onGround: false, ground: null, facing: 1,
+    coyote: 0, jumpBuf: 0, dropT: 0, usedDouble: false,
+    invuln: 0, grace: 0, star: 0, stompGrace: 0, stompChain: 0, boltCd: 0, squash: 0, clearT: 0,
+  };
+
+  // ===================== LEVEL BUILDING =====================
+  function makePlatform(art, scale = 1) {
+    const a = PLAT_ART[art];
+    const h = Math.round(a.baseH * scale);
+    const w = Math.round(h * a.n[0] / a.n[1]);
+    return { kind: 'float', art, x: 0, y: 0, w, h, inset: Math.round(h * a.top), solid: false, dx: 0, dy: 0, cloud: art.startsWith('sky') };
+  }
+  function setSurface(p, x, surfaceY) { p.x = Math.round(x); p.y = Math.round(surfaceY - p.inset); }
+  function addGround(x, surfaceY, w) {
+    const p = { kind: 'ground', art: 'land', x: Math.round(x), y: surfaceY - GROUND_INSET, w: Math.round(w), h: GROUND_ART_H, inset: GROUND_INSET, solid: true, dx: 0, dy: 0 };
+    G.platforms.push(p);
+    return p;
+  }
+  // A continuous floor made of the floating-platform art laid edge to edge (for panoramas without painted ground).
+  function addChain(x, surfaceY, w) {
+    const arts = G.chainArts;
+    const a0 = PLAT_ART[arts[0]];
+    const ph = a0.baseH * (a0.chainScale || 1), pw = Math.round(ph * a0.n[0] / a0.n[1]);
+    const solidFrac = a0.x1 - a0.x0, step = Math.round(pw * solidFrac * 0.94);
+    const n = Math.max(1, Math.round((w - pw * solidFrac) / step) + 1);
+    const solidW = step * (n - 1) + Math.round(pw * solidFrac);
+    const pieces = [];
+    for (let i = 0; i < n; i++) pieces.push({ art: arts[RI(0, arts.length - 1)], off: i * step, flip: chance(0.5) });
+    const p = { kind: 'chain', x: Math.round(x), y: surfaceY, w: solidW, h: ph, inset: 0, solid: true, dx: 0, dy: 0, pieces, pw, ph, offX: pw * a0.x0 };
+    G.platforms.push(p);
+    return p;
+  }
+  // A row of overlapping one-way sky clouds acting as "ground" in the sky zone.
+  function addCloudIsland(x, surfaceY, w) {
+    const proto = makePlatform('sky1', 1.15);
+    const span = colRect(proto).w, step = span - 22;
+    const n = Math.max(1, Math.round((w - span) / step) + 1);
+    const list = [];
+    for (let i = 0; i < n; i++) {
+      const c = makePlatform(i % 2 ? 'sky2' : 'sky1', 1.15);
+      const off = (c.w - colRect(c).w) / 2;
+      setSurface(c, x + i * step - off, surfaceY + (i % 2 ? 3 : 0));
+      G.platforms.push(c);
+      list.push(c);
+    }
+    return { kind: 'island', x, w: step * (n - 1) + span, list };
+  }
+  function addFloor(x, surfaceY, w) {
+    switch (G.floor) {
+      case 'chain': return addChain(x, surfaceY, w);
+      case 'fortress': return addChain(x, surfaceY, w);
+      case 'clouds': return addCloudIsland(x, surfaceY, w);
+      default: return addGround(x, surfaceY, w);
+    }
+  }
+  // Islands are lists of clouds; resolve to the actual platform under x.
+  function resolveHome(h, x) {
+    if (!h || !h.list) return h;
+    if (x != null) {
+      const hit = h.list.find(c => { const r = colRect(c); return x >= r.x && x <= r.x + r.w; });
+      if (hit) return hit;
+    }
+    return h.list[Math.floor(h.list.length / 2)];
+  }
+  function addBlock(x, y, content) {
+    const p = { kind: 'block', x: Math.round(x), y: Math.round(y), w: 40, h: 40, inset: 0, solid: true, dx: 0, dy: 0, used: false, content, bump: 0 };
+    G.platforms.push(p);
+    return p;
+  }
+  function colRect(p) {
+    switch (p.kind) {
+      case 'ground': return { x: p.x, y: p.y + p.inset, w: p.w, h: 4000 };
+      case 'chain': return { x: p.x, y: p.y, w: p.w, h: 4000 };
+      case 'block': return { x: p.x, y: p.y, w: p.w, h: p.h };
+      default: {
+        const a = PLAT_ART[p.art];
+        return { x: p.x + p.w * a.x0, y: p.y + p.inset, w: p.w * (a.x1 - a.x0), h: Math.max(12, p.h * 0.3) };
+      }
+    }
+  }
+  const collidable = p => !p.crumble || p.crumble.state === 'idle' || p.crumble.state === 'shaking';
+  function addMover(p, ampX, minAmp = 24) {
+    if (ampX < minAmp) return false;
+    p.move = { baseX: p.x, baseY: p.y, ampX, ampY: 0, speed: R(0.012, 0.022) * (1 + G.d * 0.08), t: R(0, Math.PI * 2) };
+    return true;
+  }
+  const makeCrumble = p => { p.crumble = { state: 'idle', t: 0, vy: 0, t2: 0, x0: p.x, y0: p.y }; };
+
+  function addCandy(cx, cy, home) {
+    const k = { kind: 'candy', x: cx - 13, y: cy - 13, w: 26, h: 26, src: pick(G.candySet), bob: R(0, 6.28) };
+    if (home) { k.home = home; k.offX = k.x - home.x; k.offY = k.y - home.y; }
+    G.pickups.push(k);
+  }
+  function candyRowOver(p, n) {
+    const r = colRect(p);
+    const start = r.x + r.w / 2 - (n - 1) * 17;
+    for (let i = 0; i < n; i++) addCandy(start + i * 34, r.y - 44, p.move || p.crumble ? p : null);
+  }
+  function candyArc(x0, x1, baseY, n, height) {
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      addCandy(lerp(x0, x1, t), baseY - Math.sin(t * Math.PI) * height);
+    }
+  }
+  function rollPower(rf = rng) {
+    const entries = Object.entries(POWERUPS);
+    let total = entries.reduce((s, [, v]) => s + v.weight, 0);
+    let roll = rf() * total;
+    for (const [k, v] of entries) { roll -= v.weight; if (roll <= 0) return k; }
+    return 'heal';
+  }
+  function makePowerPickup(kind, x, y) {
+    return { kind: 'power', power: kind, src: POWERUPS[kind].src, x, y, w: 40, h: 40, bob: 0 };
+  }
+  function addPowerOn(p, kind) {
+    kind = kind || rollPower();
+    const r = colRect(p);
+    const k = makePowerPickup(kind, r.x + r.w / 2 - 20, r.y - 50);
+    k.bob = R(0, 6.28);
+    if (p.move || p.crumble) { k.home = p; k.offX = k.x - p.x; k.offY = k.y - p.y; }
+    G.pickups.push(k);
+    G.powerPlaced++;
+  }
+  function placeCheckpoint(p, cx) {
+    p = resolveHome(p, cx);
+    const r = colRect(p);
+    const x = cx != null ? clamp(cx, r.x + 20, r.x + r.w - 20) : r.x + r.w / 2;
+    G.checkpoint = { x: x - 17, y: r.y - 66, w: 34, h: 66, active: false, surfaceY: r.y };
+  }
+  function placePortalAt(cx, surfaceY) {
+    G.portal = { x: cx - 36, y: surfaceY - 100, w: 72, h: 100, t: 0 };
+  }
+  function placeDoorAt(cx, surfaceY) {
+    G.portal = { x: cx - 30, y: surfaceY - 172, w: 60, h: 172, t: 0, door: true };
+  }
+
+  function enemyPool() { return MOBS.filter(m => m.tier <= Math.min(2, G.d)); }
+  function spawnWalker(home, xPos, def) {
+    home = resolveHome(home, xPos);
+    if (!home) return null;
+    def = def || pick(enemyPool());
+    const r = colRect(home);
+    const scale = G.type === 'vertical' ? 0.9 : 1;
+    const h = Math.round(def.h * scale), w = Math.round(h * def.a);
+    const lo = Math.max(r.x, G.minX), hi = Math.min(r.x + r.w, G.maxX) - w;
+    if (hi - lo < 16) return null;
+    const x = xPos != null ? clamp(xPos - w / 2, lo, hi) : R(lo, hi);
+    const e = {
+      def, kind: 'ground', ai: def.ai, home, x, y: r.y - h, w, h, dir: chance(0.5) ? 1 : -1,
+      speed: def.speed * (1 + G.d * 0.06), hp: def.armored ? 2 : 1, armored: !!def.armored, spiky: !!def.spiky,
+      t: RI(0, 200), phase: R(0, 6.28), hopY: 0, hopVy: 0, hopT: RI(40, 100), shootT: RI(90, 180),
+      alpha: 1, intangible: false, dead: false, deadT: 0, vx: 0, vy: 0, rot: 0, hurtT: 0,
+    };
+    G.enemies.push(e);
+    return e;
+  }
+  function spawnFlyer(cx, cy, ampX) {
+    const pool = FLYERS.filter(f => f.tier <= Math.min(2, G.d));
+    const def = pick(pool);
+    const h = def.h, w = Math.round(h * def.a);
+    if (G.type === 'vertical') ampX = Math.max(0, Math.min(ampX, cx - w / 2 - G.minX - 4, G.maxX - cx - w / 2 - 4));
+    const e = {
+      def, kind: 'fly', ai: 'fly', baseX: cx - w / 2, baseY: cy - h / 2, ampX, ampY: R(14, 30),
+      freq: R(0.014, 0.024) * (1 + G.d * 0.06), ft: R(0, 6.28), x: cx - w / 2, y: cy - h / 2, w, h, dir: 1,
+      state: 'patrol', diver: (G.d >= 1 || G.floor === 'clouds') && chance(0.25 + 0.1 * G.d), bomber: G.d >= 2 && chance(0.3),
+      cool: 60, shootT: RI(120, 200), hp: 1, armored: false, spiky: false, alpha: 1, intangible: false,
+      dead: false, deadT: 0, vx: 0, vy: 0, rot: 0, hurtT: 0, t: 0,
+    };
+    G.enemies.push(e);
+    return e;
+  }
+
+  // ---------- Vertical: climb to the portal (wide view, scrolls upward) ----------
+  function genVertical(d) {
+    const th = G.th;
+    G.name = pick(th.names);
+    G.minX = 0; G.maxX = V_LEVEL_W;
+    const H = 3300 + Math.min(d, 6) * 500;
+    addFloor(-60, 0, V_LEVEL_W + 120);
+    G.respawn = { x: V_LEVEL_W / 2 - player.w / 2, y: -player.h };
+    const sturdyArts = th.plats.filter(a => !a.startsWith('sky'));
+    const cloudArts = th.plats.filter(a => a.startsWith('sky'));
+    const newSturdy = s => makePlatform(pick(sturdyArts.length ? sturdyArts : th.plats), s);
+    const newCloud = s => makePlatform(pick(cloudArts.length ? cloudArts : th.plats), s);
+    const bigSturdy = s => makePlatform(sturdyArts[0] || th.plats[0], s);
+    const scaleBase = Math.max(0.8, 1 - d * 0.04);
+    let y = 0, prevCx = V_LEVEL_W / 2, count = 0, cpDone = false;
+    let nextFlyer = -R(480, 650), nextPower = -R(650, 950);
+    while (y > -H + 300) {
+      y -= R(118, 156 + Math.min(d * 6, 24));
+      if (!cpDone && y < -H * 0.5) {
+        cpDone = true;
+        const p = bigSturdy(1.5);
+        const cx = clamp(prevCx + R(-160, 160), p.w / 2 + 20, V_LEVEL_W - p.w / 2 - 20);
+        setSurface(p, cx - p.w / 2, y);
+        G.platforms.push(p);
+        placeCheckpoint(p);
+        prevCx = cx; count++;
+        continue;
+      }
+      const isCloud = chance(Math.min(0.6, 0.38 + d * 0.05));
+      const p = isCloud ? newCloud(scaleBase * R(0.8, 0.95)) : newSturdy(scaleBase * R(0.85, 1.0));
+      const drift = R(110, Math.min(360, 280 + d * 16)) * (chance(0.5) ? -1 : 1);
+      const lo = p.w / 2 + 8, hi = V_LEVEL_W - p.w / 2 - 8;
+      let cx = prevCx + drift;
+      if (cx < lo || cx > hi) cx = prevCx - drift;
+      cx = clamp(cx, lo, hi);
+      setSurface(p, cx - p.w / 2, y);
+      G.platforms.push(p);
+      if (count > 2 && chance(0.12 + d * 0.05)) {
+        addMover(p, Math.min(R(60, 160), p.x - 4, V_LEVEL_W - p.x - p.w - 4), 30);
+      } else if (isCloud && d >= 1 && chance(Math.min(0.32, 0.09 * d))) {
+        makeCrumble(p);
+      }
+      let hasEnemy = false;
+      if (!isCloud && count > 1 && !p.crumble && chance(Math.min(0.55, 0.24 + d * 0.06))) hasEnemy = !!spawnWalker(p);
+      if (y < nextPower) { addPowerOn(p); nextPower -= R(950, 1350); }
+      else if (!hasEnemy && chance(0.32)) candyRowOver(p, 3);
+      if (count > 2 && chance(0.24)) {
+        const b = chance(0.5) ? newSturdy(scaleBase * 0.85) : newCloud(scaleBase * 0.8);
+        const side = cx > V_LEVEL_W / 2 ? -1 : 1;
+        const bcx = clamp(cx + side * R(300, 420), b.w / 2 + 8, V_LEVEL_W - b.w / 2 - 8);
+        if (Math.abs(bcx - cx) > (b.w + p.w) / 2 + 30) {
+          setSurface(b, bcx - b.w / 2, y - R(0, 40));
+          G.platforms.push(b);
+          if (chance(0.3)) addPowerOn(b); else candyRowOver(b, 4);
+        }
+      }
+      if (y < nextFlyer && count > 2) {
+        spawnFlyer(R(140, V_LEVEL_W - 140), y - R(55, 80), R(140, 300));
+        nextFlyer -= Math.max(320, R(420, 620) - d * 30);
+      }
+      prevCx = cx; count++;
+    }
+    const s = bigSturdy(1.8);
+    const scx = clamp(prevCx + R(-160, 160), s.w / 2 + 10, V_LEVEL_W - s.w / 2 - 10);
+    setSurface(s, scx - s.w / 2, y - 150);
+    G.platforms.push(s);
+    placePortalAt(scx, y - 150);
+    G.topY = y - 150;
+    G.parTime = H / 38;
+  }
+
+  // ---------- Horizontal: run right to the portal ----------
+  function genHorizontal(d) {
+    const th = G.th;
+    G.name = pick(th.names);
+    G.bgKey = th.bgs[(G.loop + RI(0, th.bgs.length - 1)) % th.bgs.length];
+    if (G.wi === 0) G.tint = TINTS[G.loop % TINTS.length];
+    const sky = G.floor === 'clouds';
+    const L = 5000 + Math.min(d, 6) * 750;
+    G.minX = 0; G.maxX = L + 2000;
+    addFloor(-200, FLOOR_Y, 900);
+    G.respawn = { x: 140, y: FLOOR_Y - player.h };
+    let x = 700, cpDone = false, last = '';
+    const wantPower = () => (G.powerPlaced === 0 && x > 1400) || (G.powerPlaced < 3 && chance(0.4));
+    const floatArt = () => pick(th.plats);
+
+    const CHUNKS = {
+      flat() {
+        const g = addFloor(x, FLOOR_Y, R(460, 820)), w = g.w;
+        const n = RI(1, 2) + (d >= 2 ? 1 : 0);
+        for (let i = 0; i < n; i++) spawnWalker(g, x + R(140, w - 40));
+        if (chance(0.65)) {
+          const nb = RI(2, 5), bx = x + R(80, Math.max(90, w - nb * 40 - 80));
+          const powerIdx = wantPower() ? Math.floor(nb / 2) : -1;
+          for (let i = 0; i < nb; i++) addBlock(bx + i * 40, FLOOR_Y - 158, i === powerIdx ? 'power' : 'candy');
+          if (powerIdx >= 0) G.powerPlaced++;
+          if (chance(0.4)) for (let i = 0; i < nb; i++) addCandy(bx + i * 40 + 20, FLOOR_Y - 200);
+        } else if (chance(0.6)) {
+          const cx = x + R(120, w - 160);
+          for (let i = 0; i < 4; i++) addCandy(cx + i * 34, FLOOR_Y - 40);
+        }
+        x += w;
+      },
+      pit() {
+        const gap = R(110, Math.min(220, 150 + d * 16));
+        candyArc(x - 10, x + gap + 10, FLOOR_Y - 110, 4, 90);
+        x += gap;
+        const g = addFloor(x, FLOOR_Y, R(260, 460));
+        if (chance(0.4)) spawnWalker(g, x + g.w * 0.65);
+        x += g.w;
+      },
+      plateau() {
+        const g1 = addFloor(x, FLOOR_Y, R(160, 260)); x += g1.w;
+        const hgt = R(80, 140);
+        const pl = addFloor(x - (sky ? 30 : 0), FLOOR_Y - hgt, R(320, 520)), w2 = pl.w;
+        if (chance(0.7)) spawnWalker(pl, x + w2 * 0.55);
+        if (chance(0.5)) for (let i = 0; i < 4; i++) addCandy(x + w2 * 0.25 + i * 34, FLOOR_Y - hgt - 44);
+        x += w2;
+        if (d >= 1 && chance(0.4)) { const gap = R(100, 160); candyArc(x, x + gap, FLOOR_Y - hgt - 60, 3, 50); x += gap; }
+        const g3 = addFloor(x, FLOOR_Y, R(180, 300));
+        if (chance(0.3)) spawnWalker(g3, x + g3.w * 0.6);
+        x += g3.w;
+      },
+      gapPlatforms() {
+        let gap = R(340, Math.min(600, 460 + d * 30));
+        const n = gap > 470 ? 2 : 1;
+        const ps = [];
+        for (let i = 0; i < n; i++) ps.push(makePlatform(floatArt(), R(0.85, 1.0)));
+        const spans = ps.map(p => colRect(p).w);
+        const total = spans.reduce((s, w) => s + w, 0);
+        let space = (gap - total) / (n + 1);
+        if (space < 50) { space = 50; gap = total + space * (n + 1); }
+        let px = x + space;
+        ps.forEach((p, i) => {
+          const a = PLAT_ART[p.art];
+          setSurface(p, px - p.w * a.x0, FLOOR_Y - R(50, 130));
+          if (d >= 1 && chance(0.25 + 0.08 * d)) addMover(p, Math.min(70, space * 0.6));
+          else if (p.cloud && d >= 1 && chance(0.25)) makeCrumble(p);
+          G.platforms.push(p);
+          if (chance(0.6)) candyRowOver(p, 3);
+          px += spans[i] + space;
+        });
+        if (chance(sky ? 0.8 : 0.45)) spawnFlyer(x + gap / 2, FLOOR_Y - R(210, 260), gap * 0.3);
+        x += gap;
+        const g = addFloor(x, FLOOR_Y, R(260, 420));
+        if (chance(0.35)) spawnWalker(g, x + g.w * 0.7);
+        x += g.w;
+      },
+      stairs() {
+        const g = addFloor(x, FLOOR_Y, R(720, 960)), w = g.w;
+        spawnWalker(g, x + w * 0.35);
+        if (chance(0.6)) spawnWalker(g, x + w * 0.75);
+        let px = x + R(60, 140), sy = FLOOR_Y;
+        const steps = RI(3, 4);
+        for (let i = 0; i < steps; i++) {
+          const p = makePlatform(floatArt(), R(0.8, 0.95));
+          sy -= R(115, 140);
+          setSurface(p, px, sy);
+          G.platforms.push(p);
+          if (i === steps - 1) { if (chance(0.55)) addPowerOn(p); else candyRowOver(p, 5); }
+          else if (chance(0.5)) candyRowOver(p, 2);
+          px += p.w + R(20, 90);
+          if (px > x + w - 120) break;
+        }
+        x += w;
+      },
+      gauntlet() {
+        const g = addFloor(x, FLOOR_Y, R(650, 950)), w = g.w;
+        const n = RI(3, 4);
+        for (let i = 0; i < n; i++) spawnWalker(g, x + 150 + (w - 220) * (i + R(0.15, 0.85)) / n);
+        spawnFlyer(x + w / 2, FLOOR_Y - R(190, 250), w * 0.3);
+        if (chance(0.6)) addBlock(x + w * 0.5 - 20, FLOOR_Y - 158, wantPower() ? (G.powerPlaced++, 'power') : 'candy');
+        x += w;
+      },
+      // Sky zone only: a single drifting cloud between islands.
+      drifter() {
+        const gap = R(300, 420);
+        const p = makePlatform(floatArt(), 0.95);
+        const span = colRect(p).w;
+        setSurface(p, x + (gap - span) / 2 - p.w * PLAT_ART[p.art].x0, FLOOR_Y - R(20, 90));
+        addMover(p, (gap - span) / 2 - 30, 10);
+        G.platforms.push(p);
+        candyRowOver(p, 2);
+        spawnFlyer(x + gap / 2, FLOOR_Y - R(220, 280), gap * 0.35);
+        x += gap;
+        const g = addFloor(x, FLOOR_Y, R(240, 380));
+        x += g.w;
+      },
+    };
+    const weights = sky
+      ? { flat: 2, pit: 3, plateau: 1.6, gapPlatforms: 2.4, stairs: 1, gauntlet: 0.8, drifter: 2.2 }
+      : { flat: 3, pit: 2.5, plateau: 2, gapPlatforms: d === 0 ? 1.5 : 2.2, stairs: 1.5, gauntlet: d >= 1 ? 1.6 : 0.6 };
+    while (x < L) {
+      if (!cpDone && x > L * 0.5) {
+        const g = addFloor(x, FLOOR_Y, 480);
+        placeCheckpoint(g, x + 150);
+        for (let i = 0; i < 3; i++) addCandy(x + 260 + i * 34, FLOOR_Y - 40);
+        x += g.w; cpDone = true; last = 'flat';
+        continue;
+      }
+      const opts = Object.entries(weights).filter(([k]) => !(k === last && (k === 'pit' || k === 'gapPlatforms' || k === 'gauntlet' || k === 'drifter')));
+      let roll = rng() * opts.reduce((s, [, w]) => s + w, 0), type = 'flat';
+      for (const [k, w] of opts) { roll -= w; if (roll <= 0) { type = k; break; } }
+      CHUNKS[type]();
+      last = type;
+      if (chance((sky ? 0.4 : 0.16) + d * 0.05)) spawnFlyer(x - R(150, 350), FLOOR_Y - R(180, 260), R(80, 180));
+    }
+    const end = addFloor(x, FLOOR_Y, 1000);
+    placePortalAt(x + Math.min(460, end.w - 120), FLOOR_Y);
+    for (let i = 0; i < 5; i++) addCandy(x + 160 + i * 34, FLOOR_Y - 120 - Math.sin(i / 4 * Math.PI) * 50);
+    G.maxX = x + end.w;
+    G.parTime = L / 75;
+  }
+
+  // ---------- Dark Castle: a pure jumping gauntlet of fortress platforms over void lava ----------
+  function addFirebar(cx, cy, n, spd) {
+    G.firebars.push({ cx, cy, n, ang: R(0, 6.28), spd });
+  }
+  function addBubble(x) {
+    G.bubbles.push({ x, y: G.lavaY + 20, vy: 0, t: RI(0, 120), period: R(110, 170), active: false });
+  }
+  function genCastle(d) {
+    G.name = pick(CASTLE_NAMES);
+    G.bgKey = 'fortress';
+    G.lavaY = FLOOR_Y + 64;
+    const L = 4200 + Math.min(d, 6) * 450;
+    const FA = PLAT_ART.fortress;
+    const plat = (sx, surf, scale) => {
+      const p = makePlatform('fortress', scale);
+      setSurface(p, sx - p.w * FA.x0, surf);
+      G.platforms.push(p);
+      return p;
+    };
+    const spanOf = p => colRect(p).w;
+    const start = plat(40, FLOOR_Y, 1.5);
+    G.minX = 0;
+    G.respawn = { x: colRect(start).x + 60, y: FLOOR_Y - player.h };
+    let x = colRect(start).x + spanOf(start), surf = FLOOR_Y, cpDone = false, count = 0;
+    const wantPower = () => (G.powerPlaced === 0 && x > 1000) || (G.powerPlaced < 3 && chance(0.3));
+    while (x < L) {
+      const gap = R(80, Math.min(190, 135 + d * 14));
+      const ns = clamp(surf + R(-110, 95), FLOOR_Y - 220, FLOOR_Y + 10);
+      if (!cpDone && x > L * 0.5) {
+        cpDone = true;
+        const p = plat(x + gap, ns, 1.4);
+        placeCheckpoint(p);
+        x += gap + spanOf(p); surf = ns; count++;
+        continue;
+      }
+      const big = chance(0.35);
+      const scale = big ? R(1.05, 1.3) : R(0.6, 0.9) - Math.min(0.1, d * 0.02);
+      const p = plat(x + gap, ns, scale);
+      const sp = spanOf(p), r = colRect(p);
+      if (count > 0 && !big && chance(0.22 + d * 0.06)) {
+        if (chance(0.5)) addMover(p, Math.min(70, gap * 0.5), 20);
+        else { addMover(p, 0, 0); p.move.ampX = 0; p.move.ampY = R(40, 70); }
+      } else if (count > 0 && !big && d >= 1 && chance(0.2 + d * 0.05)) {
+        makeCrumble(p);
+      }
+      if (big && count > 0 && chance(0.7)) spawnWalker(p);
+      if (big && count > 1 && chance(0.3 + d * 0.08)) {
+        addFirebar(r.x + sp / 2, r.y - R(95, 115), Math.min(7, 4 + Math.floor(d / 2)), (chance(0.5) ? 1 : -1) * R(0.028, 0.04 + d * 0.004));
+      } else if (big && chance(0.35)) {
+        const nb = RI(1, 3), bx = r.x + sp / 2 - nb * 20, powerIdx = wantPower() ? 0 : -1;
+        for (let i = 0; i < nb; i++) addBlock(bx + i * 40, r.y - 150, i === powerIdx ? 'power' : 'candy');
+        if (powerIdx >= 0) G.powerPlaced++;
+      } else if (chance(0.45)) candyRowOver(p, big ? 3 : 2);
+      if (chance(0.5 + d * 0.08)) addBubble(x + gap / 2);
+      else if (chance(0.4)) candyArc(x, x + gap, Math.min(surf, ns) - 70, 3, 40);
+      if (count > 1 && chance(0.18 + d * 0.05)) spawnFlyer(x + gap / 2, ns - R(170, 230), R(80, 160));
+      x += gap + sp; surf = ns; count++;
+    }
+    const gap = R(90, 140);
+    const end = plat(x + gap, FLOOR_Y - 20, 2.0);
+    const er = colRect(end);
+    placeDoorAt(er.x + er.w * 0.62, er.y);
+    for (let i = 0; i < 3; i++) addCandy(er.x + 50 + i * 34, er.y - 40);
+    G.maxX = er.x + er.w + 120;
+    G.parTime = L / 70;
+  }
+
+  // ---------- Mid-boss arena ----------
+  function bossFor(pool) {
+    if (pool === 'princess') return PRINCESS;
+    const list = bossOrder[pool];
+    const idx = pool === 'sky' ? G.loop : G.loop * 2 + (G.wi >= 2 ? 1 : 0);
+    return list[idx % list.length];
+  }
+  function arenaSidePlatforms(art, centerArt, sideScale = 0.85, centerScale = 1) {
+    const lp = makePlatform(art, sideScale), rp = makePlatform(art, sideScale), cp = makePlatform(centerArt, centerScale);
+    // Side platforms sit inward so the wall corners (where chargers get stunned) stay open for stomps.
+    setSurface(lp, 175 - lp.w * PLAT_ART[art].x0, FLOOR_Y - 160);
+    setSurface(rp, VIEW.w - 175 - rp.w * PLAT_ART[art].x1, FLOOR_Y - 160);
+    setSurface(cp, VIEW.w / 2 - cp.w / 2, FLOOR_Y - 290);
+    G.platforms.push(lp, rp, cp);
+    G.arena = { left: lp, right: rp, center: cp };
+    addCandy(colRect(lp).x + colRect(lp).w / 2, FLOOR_Y - 200);
+    addCandy(colRect(rp).x + colRect(rp).w / 2, FLOOR_Y - 200);
+  }
+  function genBossArena() {
+    const ar = G.th;
+    G.bossDef = bossFor(ar.pool);
+    G.name = G.bossDef.name;
+    G.bgKey = ar.bg;
+    G.minX = 0; G.maxX = VIEW.w;
+    if (ar.floor === 'clouds') {
+      const clouds = [];
+      for (let i = 0; i < 3; i++) {
+        const c = makePlatform(i === 1 ? 'sky2' : 'sky1', 1.35);
+        const r = colRect(c);
+        setSurface(c, (i * (VIEW.w - r.w) / 2) - (r.x - c.x), FLOOR_Y);
+        G.platforms.push(c);
+        clouds.push(c);
+      }
+      G.arenaFloor = clouds[1];
     } else {
-      const idx = Math.floor(Math.random() * derehitSounds.length);
-      derehitSounds[idx].currentTime = 0;
-      derehitSounds[idx].play();
+      G.arenaFloor = addFloor(-60, FLOOR_Y, VIEW.w + 120);
+    }
+    const wkey = WORLDS[G.wi].key;
+    if (wkey === 'sky') arenaSidePlatforms('sky1', 'sky2', 0.85, 0.9);
+    else if (wkey === 'plains') arenaSidePlatforms('sky2', 'land', 0.8, 1.05);
+    else arenaSidePlatforms(G.chainArts[0], G.chainArts[1], 0.75, 0.8);
+    G.respawn = { x: 110, y: FLOOR_Y - player.h };
+    G.parTime = 0;
+  }
+
+  // ---------- The Darkling Empress's throne room ----------
+  function genEmpressArena() {
+    G.fight = EMPRESS_FIGHTS[G.wi % EMPRESS_FIGHTS.length];
+    G.name = G.fight[0].name;
+    G.bgKey = 'fortress';
+    G.minX = 0; G.maxX = VIEW.w;
+    G.lavaY = FLOOR_Y + 90;
+    G.arenaFloor = addFloor(-60, FLOOR_Y, VIEW.w + 120);
+    const mk = (sx, surf, scale) => {
+      const p = makePlatform('fortress', scale);
+      setSurface(p, sx - p.w / 2, surf);
+      G.platforms.push(p);
+      return p;
+    };
+    const lp = mk(190, FLOOR_Y - 175, 0.75), rp = mk(VIEW.w - 190, FLOOR_Y - 175, 0.75), cp = mk(VIEW.w / 2, FLOOR_Y - 315, 0.8);
+    G.arena = { left: lp, right: rp, center: cp };
+    G.respawn = { x: 110, y: FLOOR_Y - player.h };
+    G.parTime = 0;
+  }
+
+  // ===================== STAGE FLOW =====================
+  function stageMeta(n) {
+    const wn = Math.floor(n / STAGE_TYPES.length), wi = wn % WORLDS.length;
+    return {
+      world: wn + 1, wi, loop: Math.floor(wn / WORLDS.length), sub: n % STAGE_TYPES.length + 1,
+      type: STAGE_TYPES[n % STAGE_TYPES.length], d: wn, theme: WORLDS[wi],
+    };
+  }
+
+  function stageMusic(m) {
+    switch (m.type) {
+      case 'vertical': return m.theme.v.music;
+      case 'horizontal': return m.theme.h.music;
+      case 'boss': return m.theme.arena.pool === 'princess' ? TRACKS.princess : TRACKS.boss[(m.loop + m.wi) % TRACKS.boss.length];
+      case 'castle': return TRACKS.castle[m.wi % TRACKS.castle.length];
+      default: return TRACKS.empress;
     }
   }
 
-  function playGameOverSound() {
-    gameoverSfx.currentTime = 0;
-    gameoverSfx.play();
+  function startStage(n, musicDelay = 0) {
+    stageIndex = n;
+    const m = stageMeta(n);
+    rng = mulberry32((runSeed + n * 7919) >>> 0);
+    const th = m.type === 'vertical' ? m.theme.v : m.type === 'horizontal' ? m.theme.h : m.type === 'boss' ? m.theme.arena : null;
+    G = {
+      ...m, th, platforms: [], enemies: [], shots: [], bolts: [], pickups: [], particles: [], texts: [], pellets: [],
+      firebars: [], bubbles: [], lavaY: null, rain: [],
+      floor: th ? th.floor : 'fortress', chainArts: th ? (m.theme.chain || ['sunny1', 'sunny2']) : ['fortress'], raining: !!m.theme.rain && !!th,
+      portal: null, checkpoint: null, boss: null, respawn: null, state: 'intro', stateTimer: 170, stageTime: 0,
+      fade: 1, minX: 0, maxX: 0, pelletTimer: 0, bestProgress: 0, camBestY: 0, look: 0, name: '',
+      candySet: shuffle(CANDIES.slice()).slice(0, 4), tint: null, bgKey: th && th.bg, powerPlaced: 0, parTime: 0, clearBonus: 0, topY: 0,
+    };
+    G.candySet.forEach(getImg);
+    resizeCanvas();
+    if (m.type === 'vertical') genVertical(m.d);
+    else if (m.type === 'horizontal') genHorizontal(m.d);
+    else if (m.type === 'boss') genBossArena();
+    else if (m.type === 'castle') genCastle(m.d);
+    else genEmpressArena();
+    markGroundJoins();
+    if (G.bgKey && BGS[G.bgKey]) getImg(BGS[G.bgKey].src);
+    // Prefetch art for the next stage.
+    const nm = stageMeta(n + 1);
+    if (nm.type === 'horizontal') nm.theme.h.bgs.forEach(k => getImg(BGS[k].src));
+    if (nm.type === 'boss') { const bk = nm.theme.arena.bg; getImg(BGS[bk] ? BGS[bk].src : ART.vortex); }
+    if (nm.type === 'empress' || nm.type === 'castle') { getImg(BGS.fortress.src); EMPRESS_FIGHTS[nm.wi % EMPRESS_FIGHTS.length].forEach(f => getImg(f.src)); }
+    if (G.type === 'boss') getImg(G.bossDef.src);
+
+    placePlayer(G.respawn);
+    player.star = 0;
+    G.bestProgress = G.type === 'vertical' ? Math.floor(-player.y) : (G.type === 'horizontal' || G.type === 'castle') ? Math.floor(player.x) : 0;
+    updateCamera(true);
+    G.camBestY = camera.y;
+    candyIconEl.src = encodeURI(G.candySet[0]);
+    updateHud();
+
+    const track = stageMusic(m);
+    if (musicDelay) { stopMusic(); setTimeout(() => { if (G && stageIndex === n) playMusic(track); }, musicDelay); }
+    else playMusic(track);
   }
 
-  function playRestartSoundAndMusic() {
-    derestart.currentTime = 0;
-    derestart.play();
-    setTimeout(() => {
-      music.currentTime = 0;
-      music.play();
-      musicStarted = true;
-    }, 600); // delay music start after derestart
+  function placePlayer(pos) {
+    player.x = pos.x; player.y = pos.y; player.prevY = pos.y;
+    player.vx = 0; player.vy = 0;
+    player.onGround = false; player.ground = null;
+    player.facing = 1; player.coyote = 0; player.jumpBuf = 0; player.dropT = 0;
+    player.grace = RESPAWN_GRACE; player.invuln = 0; player.squash = 0; player.clearT = 0;
   }
 
-  // --- TITLE SCREEN LOGIC ---
-  const titleScreen = document.getElementById('titleScreen');
-  const playBtn = document.getElementById('playBtn');
-  playBtn.onclick = () => {
-    // Remove title screen from DOM so it cannot be retriggered or block the game
-    if (titleScreen && titleScreen.parentNode) {
-      titleScreen.parentNode.removeChild(titleScreen);
-    }
-    if (gameOverEl) gameOverEl.style.display = 'none';
-    playRestartSoundAndMusic();
-    resetGame();
-  };
-
-  // --- GAME OVER LOGIC ---
-  const restartBtn = document.getElementById('restartBtn');
-  restartBtn.onclick = () => {
-     if (gameOverEl) {
-      gameOverEl.style.display = 'none';
-      gameOverEl.hidden = true;
-     }
-     playRestartSoundAndMusic();
-     resetGame();
-  };
-
-  // --- STOP MUSIC ON GAME OVER ---
-  function gameOver() {
-    gameRunning = false;
-    if (gameOverEl) gameOverEl.style.display = 'flex';
-    if (musicStarted) music.pause();
-    playGameOverSound();
-  }
-  
-  // --- HEALTH BAR SYSTEM ---
-const healthBarContainer = document.getElementById('healthBarContainer');
-let maxHealth = 10;
-let health = 3;
-
-function updateHealthBar() {
-  healthBarContainer.innerHTML = '';
-  for (let i = 0; i < maxHealth; i++) {
-    const seg = document.createElement('div');
-    seg.style.display = 'inline-block';
-    seg.style.width = '22px';
-    seg.style.height = '22px';
-    seg.style.marginRight = '4px';
-    seg.style.borderRadius = '7px';
-    seg.style.background = i < health ? 'linear-gradient(90deg,#ff2a2a,#ff5555 60%,#ffb3b3)' : 'linear-gradient(90deg,#333,#555)';
-    seg.style.border = '2px solid #a00';
-    seg.style.boxShadow = i < health ? '0 0 8px #ff2a2a,0 0 2px #fff' : 'none';
-    if (health === maxHealth) {
-      seg.style.animation = 'sparkle 0.7s infinite linear';
-      seg.style.background = 'linear-gradient(90deg,#ff2a2a,#ffd700 60%,#fffbe0)';
-    }
-    healthBarContainer.appendChild(seg);
-  }
-}
-
-// Sparkle animation for max health
-const style = document.createElement('style');
-style.innerHTML = `@keyframes sparkle { 0%{box-shadow:0 0 8px #ffd700,0 0 2px #fff;} 50%{box-shadow:0 0 18px #fffbe0,0 0 8px #ffd700;} 100%{box-shadow:0 0 8px #ffd700,0 0 2px #fff;} }`;
-document.head.appendChild(style);
-
-function setHealth(val) {
-  health = Math.max(0, Math.min(maxHealth, val));
-  updateHealthBar();
-}
-
-function addHealth(amount) {
-  setHealth(health + amount);
-}
-function loseHealth(amount) {
-  setHealth(health - amount);
-}
-
-// Initialize game
-  function initGame() {
+  function newRun() {
+    runSeed = SEED_PARAM != null ? SEED_PARAM : (Math.random() * 4294967296) >>> 0;
+    rng = mulberry32(runSeed ^ 0x9e3779b9);
+    // First ground mid-boss is one of the friendlier ground-pounders; the rest of each pool is shuffled.
+    const ground = BOSSES.filter(b => b.pool === 'ground');
+    const easy = shuffle(ground.filter(b => b.pattern === 'charger' || b.pattern === 'hopper'));
+    const first = easy[0];
+    bossOrder = {
+      ground: [first, ...shuffle(ground.filter(b => b !== first))],
+      sky: shuffle(BOSSES.filter(b => b.pool === 'sky')),
+    };
+    score = 0; candies = 0; nextExtraAt = EXTRA_HEALTH_EVERY;
+    powers.shield = powers.double = false;
+    powers.weapon = null;
+    setHealth(3);
     paused = false;
     pausedEl.hidden = true;
     pauseBtn.textContent = 'Pause';
-
-    // Create platforms
-    buildStartingPlatform();
-    populatePlatformsFromStart();
-
-    // Reset player (position on starting platform)
-    player.x = startingPlatform.x + startingPlatform.w / 2 - player.w / 2;
-    player.y = startingPlatform.y - player.h + getPlatformStandInset(startingPlatform);
-    player.vx = 0;
-    player.vy = 0;
-    player.onGround = false;
-    player.facing = -1;
-    respawnGrace = RESPAWN_GRACE_FRAMES;
-
-    // Score baseline
-    playerStartY = player.y;
-    bestClimbPx = 0;
-    score = 0;
-    nextExtraLifeAt = EXTRA_LIFE_EVERY;
-    scoreEl.textContent = 'Score: 0';
-    elapsedSeconds = 0;
-    
-    // Clear pellets
-    pellets = [];
-    pelletTimer = 0;
-    pelletIdCounter = 1;
-    frameCount = 0;
-    
-    // Reset camera
-    camera.x = 0;
-    camera.y = 0;
-    
-    // Reset lives and health
-    lives = 3;
-    setHealth(3);
-    updateHealthBar();
-    if (gameOverEl) gameOverEl.style.display = 'none';
+    gameOverEl.style.display = 'none';
     gameRunning = true;
+    startStage(START_STAGE, 600);
   }
 
-  // --- PAUSE LOGIC EXTENSION ---
+  function nextStage() { startStage(stageIndex + 1); }
+
+  function stageClear() {
+    if (G.state !== 'play') return;
+    G.state = 'clear';
+    G.stateTimer = 170;
+    const timeBonus = G.parTime ? Math.max(0, Math.round(G.parTime - G.stageTime / 60)) * 25 : 0;
+    G.clearBonus = 1000 + timeBonus;
+    addScore(G.clearBonus);
+    SFX.portal();
+    if (G.type !== 'boss' && G.type !== 'empress') playMusic(TRACKS.clear, false);
+    player.clearT = 0;
+    player.star = 0;
+    music.playbackRate = 1;
+  }
+
+  function gameOver() {
+    gameRunning = false;
+    if (G) G.state = 'over';
+    stopMusic();
+    playEl(gameoverSfx);
+    if (score > bestScore) { bestScore = score; try { localStorage.setItem('pamplatformer_best', String(bestScore)); } catch (e) { /* storage unavailable */ } }
+    gameOverStats.innerHTML = `Reached <b>WORLD ${G.world}-${G.sub}</b> · ${G.name}<br>Score ${score.toLocaleString()} · Best ${bestScore.toLocaleString()}`;
+    gameOverEl.style.display = 'flex';
+  }
+
+  // ===================== SCORE / HUD =====================
+  function addScore(n, x, y) {
+    score += n;
+    if (x != null) floatText(x, y, '+' + n, '#fff', 14);
+    while (score >= nextExtraAt) {
+      nextExtraAt += EXTRA_HEALTH_EVERY;
+      if (health < maxHealth) { addHealth(1); floatText(player.x + player.w / 2, player.y - 24, '+1 ♥', '#ff6b8b', 18); SFX.extra(); }
+    }
+    scoreEl.textContent = 'Score: ' + score.toLocaleString();
+  }
+  let lastPowerSig = '';
+  function updateHud() {
+    scoreEl.textContent = 'Score: ' + score.toLocaleString();
+    if (G) {
+      stageEl.textContent = `WORLD ${G.world}-${G.sub}  ${STAGE_ICONS[G.type]}  ${G.theme.name} · ${G.name}`;
+    }
+    candyCountEl.textContent = '× ' + candies + '  (' + (CANDIES_PER_HEAL - candies % CANDIES_PER_HEAL) + ' to ♥)';
+    const sig = [powers.shield, powers.double, powers.weapon, player.star > 0].join();
+    if (sig !== lastPowerSig) {
+      lastPowerSig = sig;
+      powerEl.innerHTML = '';
+      const add = key => {
+        const im = document.createElement('img');
+        im.src = encodeURI(POWERUPS[key].src);
+        im.title = POWERUPS[key].name + ' — ' + POWERUPS[key].desc;
+        powerEl.appendChild(im);
+      };
+      if (powers.shield) add('shield');
+      if (powers.double) add('double');
+      if (powers.weapon) add(powers.weapon);
+      if (player.star > 0) add('star');
+    }
+  }
+
+  // ===================== PARTICLES =====================
+  function floatText(x, y, text, color = '#fff', size = 16) {
+    G.texts.push({ x, y, text, color, size, life: 60, max: 60 });
+  }
+  function burst(x, y, color, n = 10, speed = 3, type = 'spark') {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = rand(0.4, 1) * speed;
+      G.particles.push({ type, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.5, g: type === 'dust' ? -0.02 : 0.08, life: rand(22, 40), max: 40, size: rand(2, 4), color, rot: 0, vr: rand(-0.2, 0.2) });
+    }
+  }
+  function dust(x, y, n = 6) {
+    for (let i = 0; i < n; i++) G.particles.push({ type: 'dust', x: x + rand(-12, 12), y, vx: rand(-1.5, 1.5), vy: rand(-1.2, -0.2), g: 0.02, life: rand(18, 30), max: 30, size: rand(4, 8), color: 'rgba(230,220,200,0.8)', rot: 0, vr: 0 });
+  }
+  function impact(x, y, size = 50, dark = false) {
+    G.particles.push({ type: 'img', src: rpick(dark ? ART.darkImpacts : ART.impacts), x, y, vx: 0, vy: 0, g: 0, life: 22, max: 22, size, rot: rand(0, 6.28), vr: rand(-0.08, 0.08) });
+  }
+  function ring(x, y, color, size = 30) {
+    G.particles.push({ type: 'ring', x, y, vx: 0, vy: 0, g: 0, life: 24, max: 24, size, color, rot: 0, vr: 0 });
+  }
+  function updateParticles() {
+    for (let i = G.particles.length - 1; i >= 0; i--) {
+      const p = G.particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.rot += p.vr;
+      if (--p.life <= 0) G.particles.splice(i, 1);
+    }
+    for (let i = G.texts.length - 1; i >= 0; i--) {
+      const t = G.texts[i];
+      t.y -= 0.7;
+      if (--t.life <= 0) G.texts.splice(i, 1);
+    }
+  }
+
+  // ===================== INPUT =====================
+  const keys = {}, pressedKeys = {};
+  const JUMP_KEYS = [' ', 'w', 'arrowup', 'z'];
+  const held = (...ks) => ks.some(k => keys[k]);
+  const pressed = (...ks) => ks.some(k => pressedKeys[k]);
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (!keys[k]) pressedKeys[k] = true;
+    keys[k] = true;
+    if (k === 'p' || k === 'escape') { togglePause(); e.preventDefault(); }
+    if (k === 'm') toggleMute();
+    if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+  window.addEventListener('blur', () => {
+    for (const k in keys) keys[k] = false;
+    if (gameRunning && !paused && G && G.state !== 'over') togglePause();
+  });
+
+  // ===================== PHYSICS =====================
+  function moveBody(b, dropThrough) {
+    b.x += b.vx;
+    for (const p of G.platforms) {
+      if (!p.solid) continue;
+      const r = colRect(p);
+      if (overlap(b, r)) {
+        if (b.vx > 0) b.x = r.x - b.w - 0.01;
+        else if (b.vx < 0) b.x = r.x + r.w + 0.01;
+        b.vx = 0;
+      }
+    }
+    const prevBottom = b.y + b.h;
+    b.y += b.vy;
+    b.onGround = false;
+    let landed = null;
+    for (const p of G.platforms) {
+      if (!collidable(p)) continue;
+      const r = colRect(p);
+      if (b.x + b.w <= r.x || b.x >= r.x + r.w) continue;
+      if (p.solid) {
+        if (b.y + b.h > r.y && b.y < r.y + r.h) {
+          if (b.vy >= 0 && prevBottom <= r.y + Math.max(8, b.vy + 2)) { b.y = r.y - b.h; b.vy = 0; b.onGround = true; landed = p; }
+          else if (b.vy < 0 && b.y - b.vy >= r.y + r.h - 2) { b.y = r.y + r.h; b.vy = 0; if (b === player) bonkBlock(p); }
+        }
+      } else if (!dropThrough && b.vy >= 0) {
+        if (prevBottom <= r.y + Math.abs(p.dy) + 6 && b.y + b.h >= r.y) { b.y = r.y - b.h; b.vy = 0; b.onGround = true; landed = p; }
+      }
+    }
+    b.ground = landed;
+  }
+
+  function bonkBlock(p) {
+    if (p.kind !== 'block') return;
+    p.bump = 10;
+    SFX.bump();
+    for (const e of G.enemies) {
+      if (!e.dead && e.kind === 'ground' && overlap(enemyHB(e), { x: p.x, y: p.y - 10, w: p.w, h: 12 })) killEnemy(e, 'flip', 200);
+    }
+    if (p.used) return;
+    p.used = true;
+    if (p.content === 'power') {
+      const kind = health <= 1 ? 'heal' : rollPower(Math.random);
+      G.pickups.push({ kind: 'power', power: kind, src: POWERUPS[kind].src, x: p.x, y: p.y, w: 40, h: 40, bob: 0, emerge: 42 });
+      SFX.sprout();
+    } else {
+      const src = rpick(G.candySet);
+      G.particles.push({ type: 'candyPop', src, x: p.x + p.w / 2, y: p.y - 14, vx: 0, vy: -6, g: 0.3, life: 32, max: 32, size: 26, rot: 0, vr: 0 });
+      collectCandy(p.x + p.w / 2, p.y - 20);
+    }
+  }
+
+  // ===================== PLAYER =====================
+  function updatePlayer() {
+    const left = held('a', 'arrowleft'), right = held('d', 'arrowright'), run = held('shift', 'k'), down = held('s', 'arrowdown');
+    const jumpHeld = held(...JUMP_KEYS), jumpNow = pressed(...JUMP_KEYS), fireNow = pressed('f', 'j', 'x');
+
+    if (player.onGround && player.ground) { player.x += player.ground.dx; player.y += player.ground.dy; }
+    player.prevY = player.y;
+
+    const maxS = run ? RUN : WALK;
+    const acc = player.onGround ? 0.55 : 0.4;
+    if (left !== right) {
+      const dir = left ? -1 : 1;
+      player.facing = dir;
+      const skid = player.onGround && Math.sign(player.vx) === -dir && Math.abs(player.vx) > 1;
+      player.vx += dir * acc * (skid ? 2 : 1);
+      if (Math.abs(player.vx) > maxS) player.vx = player.vx > 0 ? Math.max(maxS, player.vx - 0.3) : Math.min(-maxS, player.vx + 0.3);
+    } else {
+      player.vx *= player.onGround ? 0.76 : 0.96;
+      if (Math.abs(player.vx) < 0.05) player.vx = 0;
+    }
+
+    if (player.onGround) { player.coyote = 7; player.usedDouble = false; } else if (player.coyote > 0) player.coyote--;
+    if (jumpNow) player.jumpBuf = 8; else if (player.jumpBuf > 0) player.jumpBuf--;
+    if (player.dropT > 0) player.dropT--;
+    if (player.jumpBuf > 0) {
+      const g = player.ground;
+      if (player.onGround && down && g && !g.solid) {
+        player.dropT = 14; player.jumpBuf = 0; player.onGround = false; player.ground = null; player.y += 2;
+      } else if (player.coyote > 0) {
+        player.vy = -(JUMP_V + Math.min(1.2, Math.abs(player.vx) * 0.15));
+        player.coyote = 0; player.jumpBuf = 0; player.onGround = false; player.ground = null;
+        player.squash = -0.18;
+        SFX.jump();
+      } else if (jumpNow && powers.double && !player.usedDouble) {
+        player.vy = -DOUBLE_V; player.usedDouble = true; player.jumpBuf = 0;
+        ring(player.x + player.w / 2, player.y + player.h, '#9fe8ff', 26);
+        SFX.double();
+      }
+    }
+
+    if (player.boltCd > 0) player.boltCd--;
+    if (fireNow && powers.weapon === 'bolt' && player.boltCd === 0 && G.bolts.length < 3) {
+      G.bolts.push({ x: player.x + player.w / 2 + player.facing * 18, y: player.y + player.h * 0.4, vx: player.facing * 9 + player.vx * 0.3, life: 70, src: rpick(ART.bolts), rot: 0, r: 12, t: 0 });
+      player.boltCd = 12;
+      SFX.bolt();
+    } else if (fireNow && powers.weapon === 'crescent' && player.boltCd === 0 && G.bolts.filter(b => b.crescent).length < 2) {
+      // Volleys of two: a third throw waits until one of the first two is gone.
+      G.bolts.push({ crescent: true, x: player.x + player.w / 2 + player.facing * 14, y: player.y + player.h * 0.45, vx: player.facing * 11, life: 90, dir: player.facing, w: 30, h: 58, t: 0 });
+      player.boltCd = 9;
+      SFX.slash();
+    }
+
+    player.vy += (player.vy < 0 && jumpHeld) ? GRAV_UP : GRAV_DOWN;
+    if (player.vy > MAX_FALL) player.vy = MAX_FALL;
+    const wasAir = !player.onGround, fallV = player.vy;
+    moveBody(player, player.dropT > 0);
+    if (player.onGround && wasAir) {
+      if (fallV > 5) { dust(player.x + player.w / 2, player.y + player.h); player.squash = 0.2; }
+      player.stompChain = 0;
+      const c = player.ground && player.ground.crumble;
+      if (c && c.state === 'idle') { c.state = 'shaking'; c.t = 36; }
+    }
+
+    if (player.x < G.minX) { player.x = G.minX; player.vx = 0; }
+    if (player.x + player.w > G.maxX) { player.x = G.maxX - player.w; player.vx = 0; }
+
+    player.squash *= 0.8;
+    if (player.invuln > 0) player.invuln--;
+    if (player.grace > 0) player.grace--;
+    if (player.stompGrace > 0) player.stompGrace--;
+    if (player.star > 0) {
+      player.star--;
+      if (frame % 3 === 0) burst(player.x + rand(0, player.w), player.y + rand(0, player.h), `hsl(${(frame * 12) % 360},100%,70%)`, 1, 1.5);
+      if (player.star === 0) { music.playbackRate = 1; updateHud(); }
+    }
+
+    // Distance/height score.
+    const progress = G.type === 'vertical' ? Math.floor(-player.y) : (G.type === 'horizontal' || G.type === 'castle') ? Math.floor(player.x) : 0;
+    if (progress > G.bestProgress) { addScore(progress - G.bestProgress); G.bestProgress = progress; }
+  }
+
+  function hurtPlayer(src) {
+    if (!gameRunning || player.invuln > 0 || player.grace > 0 || player.star > 0 || player.stompGrace > 0) return;
+    const scx = src.x + (src.w || 0) / 2;
+    const dir = player.x + player.w / 2 < scx ? -1 : 1;
+    player.vx = dir * 5;
+    player.vy = Math.min(player.vy, -6);
+    if (powers.shield) {
+      powers.shield = false;
+      player.invuln = 60;
+      SFX.shieldBreak();
+      ring(player.x + player.w / 2, player.y + player.h / 2, '#ffd700', 40);
+      burst(player.x + player.w / 2, player.y + player.h / 2, '#ffe066', 14, 4);
+      floatText(player.x + player.w / 2, player.y - 10, 'Padding saved you!', '#ffe066', 14);
+      updateHud();
+      return;
+    }
+    loseHealth(1);
+    playHitSound();
+    player.invuln = HIT_INVULN;
+    shake = Math.max(shake, 6);
+    if (powers.weapon === 'crescent') {
+      // The crescent pops loose and can be grabbed back for a few seconds, unless it falls away.
+      powers.weapon = null;
+      const k = makePowerPickup('crescent', player.x + player.w / 2 - 20, player.y);
+      Object.assign(k, { dropped: true, vx: -dir * 3.2, vy: -8, life: 300, noGrab: 30 });
+      G.pickups.push(k);
+      floatText(player.x + player.w / 2, player.y - 26, 'Crescent dropped — grab it!', '#9fd8ff', 13);
+    }
+    if (powers.double || powers.weapon === 'bolt') {
+      powers.double = false;
+      if (powers.weapon === 'bolt') powers.weapon = null;
+      floatText(player.x + player.w / 2, player.y - 10, 'Powers lost!', '#ff8a8a', 13);
+    }
+    updateHud();
+    if (health <= 0) gameOver();
+  }
+
+  function fallDeath() {
+    loseHealth(1);
+    playHitSound();
+    if (health <= 0) { gameOver(); return; }
+    placePlayer(G.respawn);
+    G.pellets.length = 0;
+    G.shots = G.shots.filter(s => Math.abs(s.x - player.x) > 400);
+    updateCamera(true);
+    G.camBestY = camera.y;
+  }
+
+  function collectCandy(x, y) {
+    candies++;
+    addScore(100);
+    SFX.candy();
+    burst(x, y, '#ffe066', 6, 2);
+    if (candies % CANDIES_PER_HEAL === 0) {
+      if (health < maxHealth) { addHealth(1); floatText(x, y - 20, '+1 ♥  Candy Bonus!', '#ff6b8b', 16); }
+      else { addScore(2000, x, y - 20); }
+      SFX.candyBag();
+    }
+    updateHud();
+  }
+
+  function applyPower(kind, x, y) {
+    switch (kind) {
+      case 'heal': if (health < maxHealth) addHealth(1); else addScore(1000); break;
+      case 'shield': powers.shield = true; break;
+      case 'double': powers.double = true; break;
+      case 'bolt': powers.weapon = 'bolt'; break;
+      case 'crescent': powers.weapon = 'crescent'; break;
+      case 'star': player.star = STAR_FRAMES; music.playbackRate = 1.15; break;
+    }
+    addScore(500);
+    floatText(x, y - 6, POWERUPS[kind].name + '!', '#ffe066', 17);
+    floatText(x, y + 14, POWERUPS[kind].desc, '#fff', 12);
+    ring(x, y + 20, '#fffbe0', 34);
+    SFX.power();
+    updateHud();
+  }
+
+  // ===================== PLATFORMS =====================
+  function updatePlatforms() {
+    for (const p of G.platforms) {
+      p.dx = 0; p.dy = 0;
+      if (p.move) {
+        const m = p.move;
+        m.t += m.speed;
+        const nx = m.baseX + Math.sin(m.t) * m.ampX, ny = m.baseY + Math.sin(m.t) * m.ampY;
+        p.dx = nx - p.x; p.dy = ny - p.y;
+        p.x = nx; p.y = ny;
+      }
+      const c = p.crumble;
+      if (c) {
+        if (c.state === 'shaking') { if (--c.t <= 0) { c.state = 'falling'; c.vy = 0; c.t2 = 0; } }
+        else if (c.state === 'falling') { c.vy += 0.4; p.y += c.vy; if (++c.t2 > 70) { c.state = 'gone'; c.t = 240; } }
+        else if (c.state === 'gone') { if (--c.t <= 0) { c.state = 'idle'; p.x = c.x0; p.y = c.y0; } }
+      }
+      if (p.bump > 0) p.bump--;
+    }
+  }
+
+  // ===================== ENEMIES =====================
+  function enemyHB(e) { return { x: e.x + e.w * 0.16, y: e.y + e.h * 0.14, w: e.w * 0.68, h: e.h * 0.86 }; }
+  function nearView(e, m) {
+    return e.x + e.w > camera.x - m && e.x < camera.x + VIEW.w + m && e.y + e.h > camera.y - m && e.y < camera.y + VIEW.h + m;
+  }
+  // o.hw/o.hh: rectangular hitbox (tall slashes); o.fx: sprite effect; o.sw/o.sh: draw size if not square.
+  function fireAt(x, y, dx, dy, speed, src, o = {}) {
+    const len = Math.hypot(dx, dy) || 1;
+    G.shots.push({
+      x, y, vx: dx / len * speed, vy: dy / len * speed, g: o.g || 0, r: o.r || 9, size: o.size || 22, src, life: o.life || 360,
+      rot: 0, spin: o.spin != null ? o.spin : 0.15, aim: !!o.aim, wave: !!o.wave, hw: o.hw || 0, hh: o.hh || 0,
+      fx: o.fx || 'none', sw: o.sw || 0, sh: o.sh || 0, flip: dx < 0,
+    });
+  }
+  // Tall crescent slash travelling horizontally; low = along the floor (jump it), high = overhead (stay grounded).
+  function fireSlash(x, dir, high, color, speed = 6) {
+    const h = 108, w = 57, bottom = high ? FLOOR_Y - 92 : FLOOR_Y - 2;
+    fireAt(x, bottom - h / 2, dir, 0, speed, ART.crescent, { hw: w * 0.6, hh: h * 0.86, sw: w, sh: h, spin: 0, fx: 'hue|' + color, life: 400 });
+  }
+  function killEnemy(e, type, pts = 0) {
+    if (e.dead) return;
+    e.dead = true; e.deathType = type; e.deadT = 0;
+    if (type !== 'squash') { e.vy = -7; e.vx = rand(-2, 2); }
+    burst(e.x + e.w / 2, e.y + e.h / 2, '#c9b6ff', 10, 3);
+    if (pts) addScore(pts, e.x + e.w / 2, e.y);
+  }
+  const STOMP_POINTS = [200, 400, 800, 1000, 2000, 4000, 8000];
+  function stompEnemy(e) {
+    const jumpHeld = held(...JUMP_KEYS);
+    player.vy = jumpHeld ? -13.5 : -9;
+    player.y = enemyHB(e).y - player.h - 1;
+    player.stompGrace = 6;
+    player.stompChain++;
+    if (e.armored && e.hp > 1) {
+      e.hp--; e.hurtT = 24;
+      SFX.clank();
+      floatText(e.x + e.w / 2, e.y - 6, 'CLANK!', '#a0dcff', 14);
+      ring(e.x + e.w / 2, e.y + e.h * 0.3, '#a0dcff', 24);
+      return;
+    }
+    killEnemy(e, 'squash', STOMP_POINTS[Math.min(player.stompChain - 1, STOMP_POINTS.length - 1)]);
+    SFX.stomp();
+    G.particles.push({ type: 'star', x: e.x + e.w / 2, y: e.y + 6, vx: 0, vy: -1, g: 0, life: 20, max: 20, size: 16, color: '#ffe066', rot: 0, vr: 0.2 });
+  }
+  function touchEnemy(e, hb) {
+    if (player.star > 0) { killEnemy(e, 'flip', 200); SFX.stomp(); return; }
+    const prevBottom = player.prevY + player.h;
+    if (!e.spiky && player.vy > 0.5 && prevBottom <= hb.y + hb.h * 0.5 + 4) stompEnemy(e);
+    else hurtPlayer(e);
+  }
+
+  function groundAI(e) {
+    const home = e.home, r = colRect(home);
+    if (home.crumble && !collidable(home)) { killEnemy(e, 'flip'); return; }
+    e.x += home.dx + e.dir * e.speed;
+    const lo = Math.max(r.x, G.minX), hi = Math.min(r.x + r.w, G.maxX) - e.w;
+    if (e.x < lo) { e.x = lo; e.dir = 1; }
+    if (e.x > hi) { e.x = hi; e.dir = -1; }
+    if (e.ai === 'hop') {
+      if (e.hopY === 0 && e.hopVy === 0 && --e.hopT <= 0) { e.hopVy = -rand(7, 10); e.hopT = rand(50, 110); }
+      if (e.hopVy !== 0 || e.hopY < 0) {
+        e.hopY += e.hopVy; e.hopVy += 0.45;
+        if (e.hopY >= 0) { e.hopY = 0; e.hopVy = 0; }
+      }
+    }
+    if (e.ai === 'ghost') {
+      e.alpha = 0.55 + 0.45 * Math.sin(e.t * 0.035 + e.phase);
+      e.intangible = e.alpha < 0.3;
+    }
+    if (e.ai === 'spit' && --e.shootT <= 0) {
+      const sx = e.x + e.w / 2, sy = e.y + e.h * 0.35;
+      const dx = player.x + player.w / 2 - sx, dy = player.y + player.h / 2 - sy;
+      if (Math.abs(dx) < 520 && Math.abs(dy) < 360) fireAt(sx, sy, dx, dy, 3.1, rpick(ART.enemyShots));
+      e.shootT = rand(130, 210);
+    }
+    e.y = r.y - e.h + e.hopY + 2;
+  }
+
+  function flyAI(e) {
+    const pcx = player.x + player.w / 2, ecx = e.x + e.w / 2;
+    if (e.cool > 0) e.cool--;
+    if (e.state === 'patrol') {
+      e.ft += e.freq;
+      const nx = e.baseX + Math.sin(e.ft) * e.ampX, ny = e.baseY + Math.sin(e.ft * 2) * e.ampY;
+      if (Math.abs(nx - e.x) > 0.05) e.dir = nx > e.x ? 1 : -1;
+      e.x = nx; e.y = ny;
+      const below = player.y - (e.y + e.h);
+      if (e.diver && e.cool === 0 && Math.abs(pcx - ecx) < 170 && below > 40 && below < 360) {
+        e.state = 'dive'; e.vx = Math.sign(pcx - ecx) * 2.5; e.vy = 7.5; e.diveT = 0;
+      }
+      if (e.bomber && --e.shootT <= 0) {
+        if (Math.abs(pcx - ecx) < 220 && below > 0) fireAt(ecx, e.y + e.h * 0.8, 0, 1, 2.5, ART.shotOrb, { g: 0.08, size: 24 });
+        e.shootT = rand(150, 230);
+      }
+    } else if (e.state === 'dive') {
+      e.x += e.vx; e.y += e.vy; e.vy -= 0.2;
+      e.dir = e.vx >= 0 ? 1 : -1;
+      if (e.vy < -2 || ++e.diveT > 80) e.state = 'return';
+    } else {
+      const tx = e.baseX + Math.sin(e.ft) * e.ampX, ty = e.baseY + Math.sin(e.ft * 2) * e.ampY;
+      e.dir = tx > e.x ? 1 : -1;
+      e.x += (tx - e.x) * 0.06; e.y += (ty - e.y) * 0.06;
+      if (Math.abs(tx - e.x) < 6 && Math.abs(ty - e.y) < 6) { e.state = 'patrol'; e.cool = 140; }
+    }
+  }
+
+  function updateEnemies() {
+    const php = { x: player.x, y: player.y, w: player.w, h: player.h };
+    for (let i = G.enemies.length - 1; i >= 0; i--) {
+      const e = G.enemies[i];
+      if (e.dead) {
+        e.deadT++;
+        if (e.deathType === 'squash') { if (e.deadT > 26) G.enemies.splice(i, 1); }
+        else { e.vy += 0.45; e.y += e.vy; e.x += e.vx; e.rot += 0.2; if (e.deadT > 140) G.enemies.splice(i, 1); }
+        continue;
+      }
+      if (!nearView(e, 260)) continue;
+      e.t++;
+      if (e.hurtT > 0) e.hurtT--;
+      if (e.kind === 'fly') flyAI(e); else groundAI(e);
+      if (e.dead || e.intangible) continue;
+      const hb = enemyHB(e);
+      if (overlap(php, hb)) touchEnemy(e, hb);
+    }
+  }
+
+  // ===================== MID-BOSS =====================
+  function bossDims(def) {
+    if (def.dragon) return { w: 250, h: Math.round(250 / def.a) };
+    if (def.pattern === 'empress') { const h = 200; return { w: Math.round(h * def.a), h }; }
+    if (def.pattern === 'slasher') { const h = 140; return { w: Math.round(h * def.a), h }; }
+    const h = G.d >= 2 ? 150 : 138;
+    return { w: Math.round(h * def.a), h };
+  }
+  function empressPhaseDef(i) {
+    const ph = G.fight[i];
+    return { ...ph, pattern: ph.dragon ? 'dragon' : 'empress' };
+  }
+  function spawnBoss() {
+    let def = G.bossDef, hp;
+    if (G.type === 'empress') {
+      G.phaseIdx = 0;
+      def = G.bossDef = empressPhaseDef(0);
+      hp = def.hp + G.loop;
+    } else {
+      hp = def.pattern === 'slasher' ? 3 + G.loop : (G.d >= 2 ? 4 : 3);
+    }
+    const { w, h } = bossDims(def);
+    const flying = def.pattern === 'empress' || def.pattern === 'dragon';
+    G.boss = {
+      def, x: flying ? VIEW.w / 2 - w / 2 : VIEW.w * 0.72 - w / 2, y: -h - 20, w, h, vx: 0, vy: 0, hp, maxHp: hp, hits: 0,
+      state: 'enter', t: 0, invuln: 0, chip: 0, facing: -1, alpha: 1, intangible: false,
+      counter: 0, flash: 0, shakeX: 0, shadowX: null, big: false, anchor: 0, squash: 0, dying: false,
+      lastMove: '', sub: 0, nextHigh: false, morph: null, morphT: 0,
+    };
+  }
+  const bossHB = b => ({ x: b.x + b.w * 0.18, y: b.y + b.h * 0.12, w: b.w * 0.64, h: b.h * 0.86 });
+  const bossGroundY = b => FLOOR_Y + 4 - b.h;
+  const bossSpeed = b => Math.min(1.9, 1 + b.hits * 0.18 + G.d * 0.07);
+  function setBossState(b, s) { b.state = s; b.t = 0; }
+  function bossFall(b, g) {
+    b.vy = Math.min(16, b.vy + g);
+    b.y += b.vy;
+    const gy = bossGroundY(b);
+    if (b.y >= gy) { const hard = b.vy > 2; b.y = gy; b.vy = 0; if (hard) b.squash = 0.25; return hard; }
+    return false;
+  }
+  function clampBossX(b) {
+    if (b.x < 10) { b.x = 10; return true; }
+    if (b.x + b.w > VIEW.w - 10) { b.x = VIEW.w - 10 - b.w; return true; }
+    return false;
+  }
+  function spawnWaves(b, sp) {
+    const cx = b.x + b.w / 2;
+    for (const dir of [-1, 1]) G.shots.push({ x: cx + dir * b.w * 0.3, y: FLOOR_Y - 16, vx: dir * 4.2 * Math.min(sp, 1.5), vy: 0, g: 0, r: 14, size: 40, src: ART.shotWisp, life: 260, rot: 0, spin: 0.25, wave: true });
+    dust(cx - b.w * 0.3, FLOOR_Y, 8); dust(cx + b.w * 0.3, FLOOR_Y, 8);
+  }
+  function bossVolley(b, n, spread, speed) {
+    const sx = b.x + b.w / 2, sy = b.y + b.h * 0.45;
+    const base = Math.atan2(player.y + player.h / 2 - sy, player.x + player.w / 2 - sx);
+    const isKunai = b.def.shot === ART.shotKunai;
+    for (let i = 0; i < n; i++) {
+      const a = base + (i - (n - 1) / 2) * spread;
+      fireAt(sx, sy, Math.cos(a), Math.sin(a), speed, b.def.shot, { size: isKunai ? 30 : 26, r: 10, aim: isKunai, spin: isKunai ? 0 : 0.2 });
+    }
+    SFX.bolt();
+  }
+  const INITIAL_BOSS_STATE = { charger: 'walk', hopper: 'idle', caster: 'rise', summoner: 'act', phantom: 'exposed', herald: 'rise', slasher: 'windup' };
+  const VULNERABLE_STATES = { stun: 1, tired: 1, rest: 1, exposed: 1, stuck: 1, exhausted: 1, stunned: 1 };
+
+  // ---------- The Dark Princess: teleports and hurls tall crescent slashes ----------
+  const SLASH_LOW = '#3fdc5a', SLASH_HIGH = '#b04dff';
+  function updateSlasher(b, sp, toward) {
+    if (b.state === 'appear') {
+      b.alpha = Math.min(1, b.t / 25); b.intangible = b.alpha < 0.6;
+      if (b.t >= 25) { b.counter = 0; setBossState(b, 'windup'); }
+    } else if (b.state === 'windup') {
+      b.facing = toward; b.alpha = 1; b.intangible = false;
+      if (b.t === 1) b.nextHigh = Math.random() < 0.45;
+      b.charging = b.nextHigh ? SLASH_HIGH : SLASH_LOW;
+      if (b.t > 42 / sp) {
+        fireSlash(b.x + b.w / 2 + toward * 30, toward, b.nextHigh, b.nextHigh ? SLASH_HIGH : SLASH_LOW, 5.4 * Math.min(sp, 1.45));
+        SFX.slash();
+        b.charging = false;
+        b.counter++;
+        setBossState(b, b.counter >= 2 + (b.hits >= 2 ? 1 : 0) + Math.min(1, G.loop) ? 'rest' : 'gap');
+      }
+    } else if (b.state === 'gap') {
+      if (b.t > 28) setBossState(b, 'windup');
+    } else if (b.state === 'rest') {
+      if (b.t > 125) setBossState(b, 'vanish');
+    } else if (b.state === 'vanish') {
+      b.alpha = Math.max(0, 1 - b.t / 22); b.intangible = b.alpha < 0.6;
+      if (b.t >= 22) { teleportBoss(b); impact(b.x + b.w / 2, b.y + b.h / 2, 80, true); setBossState(b, 'appear'); }
+    }
+  }
+
+  // ---------- The Darkling Empress ----------
+  const EMP_HOVER_Y = 55;
+  function empressChoose(b) {
+    const restAfter = b.hits >= 2 ? 2 : 3;
+    if (b.counter >= restAfter) { b.counter = 0; setBossState(b, b.def.dragon ? 'pound' : 'slam'); return; }
+    const moves = b.def.moves.filter(m => m !== b.lastMove);
+    const mv = rpick(moves.length ? moves : b.def.moves);
+    b.lastMove = mv; b.counter++; b.sub = 0;
+    setBossState(b, mv);
+  }
+  function hoverToward(b, tx, ty, k = 0.06) {
+    b.x += (tx - b.x) * k; b.y += (ty - b.y) * k;
+  }
+  function empressMinions(b, n) {
+    const alive = G.enemies.filter(e => e.minion && !e.dead).length;
+    const pool = MOBS.filter(m => m.tier <= Math.min(2, G.d));
+    for (let i = 0; i < n && alive + i < 4; i++) {
+      const x = i % 2 ? VIEW.w - rand(60, 220) : rand(60, 220);
+      const e = spawnWalker(G.arenaFloor, x, rpick(pool));
+      if (e) { e.minion = true; impact(x, FLOOR_Y - 30, 80, true); }
+    }
+    SFX.sprout();
+  }
+  function updateEmpress(b, sp, pcx, toward) {
+    const homeX = VIEW.w / 2 - b.w / 2;
+    switch (b.state) {
+      case 'choose': hoverToward(b, homeX, EMP_HOVER_Y, 0.08); if (b.t > 20) empressChoose(b); break;
+      case 'rise':
+        b.intangible = false;
+        hoverToward(b, homeX + Math.sin(frame * 0.02) * 120, EMP_HOVER_Y, 0.07);
+        if (b.t > 50) setBossState(b, 'choose');
+        break;
+      case 'volley': {
+        hoverToward(b, homeX + Math.sin(b.t * 0.015 * sp) * VIEW.w * 0.3, EMP_HOVER_Y + Math.sin(b.t * 0.04) * 12, 0.08);
+        const period = Math.round(70 / sp);
+        b.charging = b.t % period > period - 20 ? '#ff4d8a' : false;
+        if (b.t % period === 0) {
+          const sx = b.x + b.w / 2, sy = b.y + b.h * 0.4;
+          const base = Math.atan2(player.y + player.h / 2 - sy, pcx - sx);
+          for (let i = 0; i < 5; i++) { const a = base + (i - 2) * 0.22; fireAt(sx, sy, Math.cos(a), Math.sin(a), 3.6 * Math.min(sp, 1.4), ART.shotStar, { size: 28, r: 10, spin: 0.25 }); }
+          SFX.bolt();
+          if (++b.sub >= 3) { b.charging = false; setBossState(b, 'choose'); }
+        }
+        break;
+      }
+      case 'darts': {
+        if (b.t === 1 || b.t % 80 === 0) {
+          b.alpha = 0.2;
+          b.x = clamp(rand(60, VIEW.w - 60 - b.w), 10, VIEW.w - 10 - b.w); b.y = rand(30, 90);
+          impact(b.x + b.w / 2, b.y + b.h / 2, 90, true);
+        }
+        b.alpha = Math.min(1, b.alpha + 0.06);
+        const k = b.t % 80;
+        if (k === 30 || k === 45 || k === 60) {
+          const sx = b.x + b.w / 2, sy = b.y + b.h * 0.45;
+          fireAt(sx, sy, pcx - sx, player.y + player.h / 2 - sy, 6 * Math.min(sp, 1.35), ART.shotKunai, { size: 32, r: 9, aim: true, spin: 0 });
+          SFX.slash();
+        }
+        if (b.t >= 160) { b.alpha = 1; setBossState(b, 'choose'); }
+        break;
+      }
+      case 'summon':
+        hoverToward(b, homeX, EMP_HOVER_Y + 20, 0.06);
+        b.charging = b.t < 45 ? '#b04dff' : false;
+        if (b.t === 45) empressMinions(b, 2 + (G.loop > 0 ? 1 : 0));
+        if (b.t > 110) setBossState(b, 'choose');
+        break;
+      case 'swordwave': {
+        const side = b.sub === 0 ? (pcx < VIEW.w / 2 ? 1 : -1) : b.sideDir;
+        if (b.t === 1) b.sideDir = side;
+        const tx = b.sideDir > 0 ? VIEW.w - 30 - b.w : 30;
+        if (b.t < 45) { hoverToward(b, tx, bossGroundY(b), 0.12); break; }
+        b.y = bossGroundY(b); b.facing = -b.sideDir;
+        const k = b.t - 45, period = Math.round(55 / sp);
+        if (k % period === 0 && b.sub < 3) {
+          const high = b.sub === 1 ? true : Math.random() < 0.4;
+          fireSlash(b.x + b.w / 2 - b.sideDir * 40, -b.sideDir, high, high ? SLASH_HIGH : SLASH_LOW, 5.6 * Math.min(sp, 1.4));
+          SFX.slash();
+          b.sub++;
+        }
+        b.charging = (k % period > period - 18 && b.sub < 3) ? '#ff4dff' : false;
+        if (b.sub >= 3 && k > period * 3) { b.charging = false; setBossState(b, 'rise'); }
+        break;
+      }
+      case 'crownrain': {
+        hoverToward(b, homeX, EMP_HOVER_Y, 0.08);
+        b.charging = b.t < 40 ? '#ffd700' : false;
+        if (b.t >= 40 && (b.t - 40) % Math.round(75 / sp) === 0 && b.sub < 3) {
+          const gapA = rand(80, VIEW.w / 2 - 120), gapB = rand(VIEW.w / 2 + 40, VIEW.w - 200);
+          for (let x = 30; x < VIEW.w - 20; x += 64) {
+            if ((x > gapA && x < gapA + 130) || (x > gapB && x < gapB + 130)) continue;
+            fireAt(x + rand(-6, 6), -20 - rand(0, 30), 0, 1, 2.6, ART.shotOrb, { g: 0.06, size: 26, r: 10 });
+          }
+          b.sub++;
+        }
+        if (b.sub >= 3 && b.t > 40 + 75 * 3) setBossState(b, 'choose');
+        break;
+      }
+      case 'slam':
+        if (b.t < 70) {
+          hoverToward(b, clamp(pcx - b.w / 2, 10, VIEW.w - 10 - b.w), 30, 0.1);
+          b.shadowX = b.t > 25 ? b.x + b.w / 2 : null;
+        } else {
+          b.vy = Math.min(16, (b.vy || 0) + 1.1); b.y += b.vy;
+          if (b.y >= bossGroundY(b)) {
+            b.y = bossGroundY(b); b.vy = 0; b.shadowX = null;
+            shake = 16; SFX.thud(); spawnWaves(b, sp); b.squash = 0.25;
+            setBossState(b, 'exhausted');
+          }
+        }
+        break;
+      case 'exhausted':
+        if (b.t > 135) setBossState(b, 'rise');
+        break;
+    }
+  }
+
+  // ---------- Dragon form ----------
+  function updateDragon(b, sp, pcx, toward) {
+    const groundY = bossGroundY(b);
+    switch (b.state) {
+      case 'roar':
+        b.shakeX = rand(-4, 4);
+        if (b.t === 5) { SFX.roar(); shake = 20; }
+        if (b.t > 70) { b.shakeX = 0; setBossState(b, 'choose'); }
+        break;
+      case 'choose':
+        hoverToward(b, VIEW.w / 2 - b.w / 2, 40, 0.08);
+        if (b.t > 20) {
+          b.def.moves = b.def.moves || ['flyover', 'charge', 'breath'];
+          empressChoose(b);
+        }
+        break;
+      case 'rise':
+        b.intangible = false;
+        hoverToward(b, VIEW.w / 2 - b.w / 2, 40, 0.07);
+        if (b.t > 45) setBossState(b, 'choose');
+        break;
+      case 'flyover': {
+        if (b.t === 1) { b.sideDir = pcx < VIEW.w / 2 ? 1 : -1; }
+        const startX = b.sideDir > 0 ? -b.w * 0.2 : VIEW.w - b.w * 0.8;
+        if (b.t < 40) { hoverToward(b, startX, 25, 0.12); b.facing = b.sideDir; break; }
+        b.x += b.sideDir * 5.5 * Math.min(sp, 1.4);
+        b.y = 25 + Math.sin(b.t * 0.08) * 10;
+        if (b.t % Math.round(16 / Math.min(sp, 1.4)) === 0) fireAt(b.x + b.w * (b.sideDir > 0 ? 0.75 : 0.25), b.y + b.h * 0.7, 0, 1, 1.5, ART.shotWisp, { g: 0.16, size: 32, r: 12, spin: 0.3 });
+        if ((b.sideDir > 0 && b.x > VIEW.w - b.w * 0.8) || (b.sideDir < 0 && b.x < -b.w * 0.2)) setBossState(b, 'rise');
+        break;
+      }
+      case 'charge':
+        if (b.t === 1) b.sideDir = pcx < VIEW.w / 2 ? 1 : -1;
+        if (b.t < 45) { hoverToward(b, b.sideDir > 0 ? VIEW.w - 10 - b.w : 10, groundY, 0.14); b.facing = -b.sideDir; break; }
+        if (b.t < 95) { b.y = groundY; b.shakeX = rand(-3, 3); b.charging = '#ff3030'; if (b.t === 46) SFX.roar(); break; }
+        b.shakeX = 0; b.charging = false;
+        b.x += -b.sideDir * 9.5 * Math.min(sp, 1.4);
+        if (b.t % 4 === 0) dust(b.x + b.w / 2, FLOOR_Y, 2);
+        if (clampBossX(b) && b.t > 100) {
+          shake = 18; SFX.thud();
+          for (let i = 0; i < 3 + Math.min(2, b.hits); i++) fireAt(rand(60, VIEW.w - 60), -30 - i * 45, 0, 1, 1.2, ART.shotOrb, { g: 0.14, r: 11, size: 28 });
+          setBossState(b, 'rise');
+        }
+        break;
+      case 'breath': {
+        if (b.t === 1) b.sideDir = pcx < VIEW.w / 2 ? 1 : -1;
+        if (b.t < 45) { hoverToward(b, b.sideDir > 0 ? VIEW.w - 10 - b.w : 10, groundY, 0.14); b.facing = -b.sideDir; break; }
+        b.y = groundY;
+        const k = b.t - 45, period = Math.round(42 / Math.min(sp, 1.4));
+        b.charging = k % period > period - 15 ? '#ff7a2a' : false;
+        if (k % period === 0 && b.sub < 4) {
+          const high = b.sub % 2 === 1;
+          const mx = b.x + (b.sideDir > 0 ? b.w * 0.1 : b.w * 0.9);
+          fireAt(mx, high ? FLOOR_Y - 150 : FLOOR_Y - 28, -b.sideDir, 0, 5.6, ART.shotBig, { size: 56, r: 21, spin: 0.2 });
+          SFX.bolt();
+          b.sub++;
+        }
+        if (b.sub >= 4 && k > period * 4) { b.charging = false; setBossState(b, 'rise'); }
+        break;
+      }
+      case 'pound':
+        if (b.t < 60) {
+          hoverToward(b, clamp(pcx - b.w / 2, 10, VIEW.w - 10 - b.w), 10, 0.1);
+          b.shadowX = b.t > 20 ? b.x + b.w / 2 : null;
+        } else {
+          b.vy = Math.min(17, (b.vy || 0) + 1.2); b.y += b.vy;
+          if (b.y >= groundY) {
+            b.y = groundY; b.vy = 0; b.shadowX = null;
+            shake = 22; SFX.thud(); SFX.boom(); spawnWaves(b, sp); b.squash = 0.2;
+            for (let i = 0; i < 4; i++) fireAt(rand(60, VIEW.w - 60), -30 - i * 40, 0, 1, 1.2, ART.shotOrb, { g: 0.14, r: 11, size: 28 });
+            setBossState(b, 'stunned');
+          }
+        }
+        break;
+      case 'stunned':
+        if (b.t > 140 / Math.min(sp, 1.3)) setBossState(b, 'rise');
+        break;
+    }
+  }
+
+  // ---------- Mid-fight transformation ----------
+  function startTransform(b) {
+    setBossState(b, 'transform');
+    b.intangible = true; b.invuln = 9999; b.charging = false; b.shadowX = null; b.alpha = 1;
+    G.shots.length = 0;
+    for (const e of G.enemies) if (!e.dead) killEnemy(e, 'flip', 100);
+    const next = empressPhaseDef(G.phaseIdx + 1);
+    b.morph = next;
+    G.banner = { text: next.title || 'THE EMPRESS TRANSFORMS!', t: 200 };
+    if (next.dragon) stopMusic();
+  }
+  function updateTransform(b) {
+    const cx = VIEW.w / 2, cy = 200;
+    b.x += (cx - b.w / 2 - b.x) * 0.06; b.y += (cy - b.h / 2 - b.y) * 0.06;
+    b.morphT = clamp((b.t - 50) / 100, 0, 1);
+    b.shakeX = rand(-1, 1) * 4 * b.morphT;
+    if (b.t % 6 === 0) burst(b.x + rand(0, b.w), b.y + rand(0, b.h), rpick(['#b04dff', '#ff4d8a', '#ffd700']), 3, 4);
+    if (b.t === 50) { SFX.roar(); shake = 16; }
+    if (b.t % 20 === 0) impact(b.x + rand(0, b.w), b.y + rand(0, b.h), rand(70, 130), true);
+    if (b.t >= 160) {
+      G.phaseIdx++;
+      const def = b.morph, { w, h } = bossDims(def);
+      const ccx = b.x + b.w / 2, ccy = b.y + b.h / 2;
+      Object.assign(b, { def, w, h, x: ccx - w / 2, y: ccy - h / 2, hp: def.hp + G.loop, maxHp: def.hp + G.loop, hits: 0, counter: 0,
+        morph: null, morphT: 0, intangible: false, invuln: 60, shakeX: 0, lastMove: '' });
+      G.bossDef = def;
+      G.name = def.name;
+      updateHud();
+      shake = 24; SFX.boom();
+      burst(ccx, ccy, '#ffd700', 40, 8);
+      if (def.dragon) playMusic(TRACKS.dragon);
+      setBossState(b, def.dragon ? 'roar' : 'choose');
+    }
+  }
+
+  function updateBoss() {
+    const b = G.boss;
+    if (!b || b.dying) return;
+    b.t++;
+    if (b.invuln > 0) b.invuln--;
+    if (b.flash > 0) b.flash--;
+    b.squash *= 0.85;
+    const sp = bossSpeed(b);
+    const pcx = player.x + player.w / 2, bcx = b.x + b.w / 2;
+    const toward = pcx < bcx ? -1 : 1;
+    const flying = b.def.pattern === 'empress' || b.def.pattern === 'dragon';
+    if (b.state === 'transform') { updateTransform(b); return; }
+    if (b.state === 'enter' && flying) {
+      hoverToward(b, VIEW.w / 2 - b.w / 2, b.def.dragon ? 40 : EMP_HOVER_Y, 0.04);
+      if (b.t % 5 === 0) burst(b.x + rand(0, b.w), b.y + b.h, '#b04dff', 2, 2);
+      if (b.t > 90) { SFX.roar(); shake = 12; setBossState(b, b.def.dragon ? 'roar' : 'choose'); }
+    } else if (b.state === 'enter') {
+      if (bossFall(b, 0.5) || b.y >= bossGroundY(b)) {
+        shake = 14; SFX.thud(); dust(bcx, FLOOR_Y, 14);
+        setBossState(b, INITIAL_BOSS_STATE[b.def.pattern]);
+      }
+    } else {
+      switch (b.def.pattern) {
+        case 'slasher': updateSlasher(b, sp, toward); break;
+        case 'empress': updateEmpress(b, sp, pcx, toward); break;
+        case 'dragon': updateDragon(b, sp, pcx, toward); break;
+        case 'charger':
+          if (b.state === 'walk') {
+            b.facing = toward; b.x += b.facing * 1.3 * sp; clampBossX(b);
+            if (b.t > 110 / sp) setBossState(b, 'wind');
+          } else if (b.state === 'wind') {
+            b.facing = toward; b.shakeX = rand(-3, 3);
+            if (b.t > 45 / sp) { b.shakeX = 0; setBossState(b, 'dash'); }
+          } else if (b.state === 'dash') {
+            b.x += b.facing * 8.5 * sp;
+            if (b.t % 4 === 0) dust(bcx - b.facing * b.w * 0.3, FLOOR_Y, 2);
+            if (clampBossX(b)) {
+              shake = 16; SFX.thud();
+              const rocks = 2 + (G.d >= 1 ? 1 : 0) + Math.min(2, b.hits);
+              for (let i = 0; i < rocks; i++) fireAt(rand(60, VIEW.w - 60), -30 - i * 50, 0, 1, 1.2, ART.shotOrb, { g: 0.14, r: 11, size: 28 });
+              setBossState(b, 'stun');
+            }
+          } else if (b.state === 'stun' && b.t > 85) setBossState(b, 'walk');
+          break;
+        case 'hopper':
+          if (b.state === 'idle') {
+            b.facing = toward;
+            if (b.t > 55 / sp) {
+              b.counter++;
+              b.big = b.counter % 3 === 0;
+              b.vy = b.big ? -17 : -13 - Math.random() * 2;
+              b.vx = clamp((pcx - bcx) / (b.big ? 70 : 55), -6.5, 6.5) * Math.min(1.3, sp);
+              setBossState(b, 'air');
+            }
+          } else if (b.state === 'air') {
+            b.x += b.vx;
+            if (clampBossX(b)) b.vx *= -0.5;
+            if (bossFall(b, 0.55)) {
+              shake = b.big ? 18 : 10; SFX.thud();
+              spawnWaves(b, sp);
+              setBossState(b, b.big ? 'tired' : 'idle');
+            }
+          } else if (b.state === 'tired' && b.t > 85) setBossState(b, 'idle');
+          break;
+        case 'caster': {
+          const hoverY = 70 + Math.sin(frame * 0.03) * 14;
+          const period = Math.round(85 / sp);
+          if (b.state === 'rise') {
+            b.y += (hoverY - b.y) * 0.06;
+            b.x += (VIEW.w / 2 - b.w / 2 - b.x) * 0.03;
+            if (Math.abs(b.y - hoverY) < 6 && Math.abs(VIEW.w / 2 - b.w / 2 - b.x) < 12) { setBossState(b, 'float'); b.counter = 0; }
+          } else if (b.state === 'float') {
+            b.y = hoverY;
+            b.x = VIEW.w / 2 - b.w / 2 + Math.sin(b.t * 0.012 * sp) * VIEW.w * 0.33;
+            b.facing = toward;
+            b.charging = b.t % period > period - 22;
+            if (b.t % period === 0) {
+              bossVolley(b, 3 + (b.hits >= 2 ? 2 : 0), 0.24, 3.6 * Math.min(sp, 1.4));
+              if (++b.counter >= 3) { b.charging = false; setBossState(b, 'descend'); }
+            }
+          } else if (b.state === 'descend') {
+            b.vy = Math.min(b.vy + 0.4, 9); b.y += b.vy;
+            if (b.y >= bossGroundY(b)) { b.y = bossGroundY(b); b.vy = 0; shake = 8; SFX.thud(); b.squash = 0.2; setBossState(b, 'rest'); }
+          } else if (b.state === 'rest' && b.t > 120) setBossState(b, 'rise');
+          break;
+        }
+        case 'summoner': {
+          if (b.state === 'appear') {
+            b.alpha = Math.min(1, b.t / 30); b.intangible = b.alpha < 0.6;
+            if (b.t >= 30) setBossState(b, 'act');
+          } else if (b.state === 'act') {
+            b.facing = toward;
+            if (b.t === 25) summonMinions(b);
+            if (b.t === 85) bossVolley(b, 3, 0.25, 3.4);
+            if (b.t > 160 / sp) setBossState(b, 'vanish');
+          } else if (b.state === 'vanish') {
+            b.alpha = Math.max(0, 1 - b.t / 25); b.intangible = b.alpha < 0.6;
+            if (b.t >= 25) { teleportBoss(b); setBossState(b, 'appear'); }
+          }
+          break;
+        }
+        case 'phantom':
+          if (b.state === 'rise') {
+            b.alpha = Math.max(0, b.alpha - 0.04); b.intangible = true; b.y -= 6;
+            if (b.y < -b.h - 10) setBossState(b, 'hidden');
+          } else if (b.state === 'hidden') {
+            b.alpha = 0; b.intangible = true; b.y = -b.h - 10;
+            b.x += (pcx - b.w / 2 - b.x) * 0.08; clampBossX(b);
+            const wait = 80 / sp;
+            b.shadowX = b.t > wait - 50 ? b.x + b.w / 2 : null;
+            if (b.t > wait) { b.vy = 4; b.alpha = 1; b.intangible = false; setBossState(b, 'drop'); }
+          } else if (b.state === 'drop') {
+            if (bossFall(b, 0.9)) { shake = 14; SFX.thud(); spawnWaves(b, sp); b.shadowX = null; setBossState(b, 'exposed'); }
+          } else if (b.state === 'exposed') {
+            b.alpha = 1; b.intangible = false;
+            if (b.t > 110 / sp) setBossState(b, 'rise');
+          }
+          break;
+        case 'herald': {
+          const cx = VIEW.w / 2 - b.w / 2;
+          if (b.state === 'rise') {
+            b.y += (110 - b.y) * 0.05; b.x += (cx - b.x) * 0.04;
+            if (Math.abs(b.y - 110) < 6 && Math.abs(cx - b.x) < 10) setBossState(b, 'fly');
+          } else if (b.state === 'fly') {
+            const nx = cx + Math.sin(b.t * 0.018 * sp) * VIEW.w * 0.36;
+            b.facing = nx > b.x ? 1 : -1;
+            b.x = nx; b.y = 110 + Math.sin(b.t * 0.036 * sp) * 55;
+            if (b.t % Math.round(70 / sp) === 0) fireAt(b.x + b.w / 2, b.y + b.h * 0.8, 0, 1, 2, b.def.shot, { g: 0.12, spin: 0.3, size: 26 });
+            if (b.t > 260) setBossState(b, 'aim');
+          } else if (b.state === 'aim') {
+            b.shakeX = rand(-3, 3); b.charging = true;
+            if (b.t > 35) {
+              b.shakeX = 0; b.charging = false;
+              const dx = pcx - (b.x + b.w / 2), dy = (FLOOR_Y - b.h / 2) - (b.y + b.h / 2), len = Math.hypot(dx, dy) || 1;
+              const s = 9 * Math.min(sp, 1.5);
+              b.vx = dx / len * s; b.vy = dy / len * s;
+              setBossState(b, 'dive');
+            }
+          } else if (b.state === 'dive') {
+            b.x += b.vx; b.y += b.vy; clampBossX(b);
+            if (b.y >= bossGroundY(b)) { b.y = bossGroundY(b); b.vy = 0; shake = 16; SFX.thud(); spawnWaves(b, sp); b.squash = 0.25; setBossState(b, 'stuck'); }
+          } else if (b.state === 'stuck' && b.t > 95 / sp) setBossState(b, 'rise');
+          break;
+        }
+      }
+    }
+    bossContact(b);
+  }
+
+  function summonMinions(b) {
+    const alive = G.enemies.filter(e => e.minion && !e.dead).length;
+    if (alive >= 4) return;
+    const pool = MOBS.filter(m => m.tier === 0);
+    for (const dir of [-1, 1]) {
+      const x = clamp(b.x + b.w / 2 + dir * (b.w * 0.6 + 30), 40, VIEW.w - 40);
+      const e = spawnWalker(G.arenaFloor, x, rpick(pool));
+      if (e) { e.minion = true; e.dir = dir; impact(x, FLOOR_Y - 30, 70, true); }
+    }
+    SFX.sprout();
+  }
+  function teleportBoss(b) {
+    const a = G.arena;
+    const spots = [
+      { x: 120, s: FLOOR_Y }, { x: VIEW.w - 120 - b.w, s: FLOOR_Y },
+      { x: a.left.x + a.left.w / 2 - b.w / 2, s: colRect(a.left).y }, { x: a.right.x + a.right.w / 2 - b.w / 2, s: colRect(a.right).y },
+    ];
+    const pcx = player.x + player.w / 2;
+    let choices = spots.map((s, i) => i).filter(i => i !== b.anchor && Math.abs(spots[i].x + b.w / 2 - pcx) > 160);
+    if (!choices.length) choices = spots.map((s, i) => i).filter(i => i !== b.anchor);
+    b.anchor = rpick(choices);
+    b.x = spots[b.anchor].x;
+    b.y = spots[b.anchor].s - b.h + 4;
+  }
+
+  function bossContact(b) {
+    if (b.intangible || b.dying) return;
+    const hb = bossHB(b);
+    if (!overlap({ x: player.x, y: player.y, w: player.w, h: player.h }, hb)) return;
+    const prevBottom = player.prevY + player.h;
+    if (player.star > 0) {
+      if (b.invuln === 0) damageBoss(b);
+      player.vy = -9;
+      return;
+    }
+    if (player.vy > 0.5 && prevBottom <= hb.y + hb.h * 0.35 + 6) {
+      player.y = hb.y - player.h - 1;
+      player.vy = held(...JUMP_KEYS) ? -14 : -11;
+      player.stompGrace = 8;
+      if (b.invuln === 0) damageBoss(b); else SFX.bump();
+      return;
+    }
+    hurtPlayer(b);
+  }
+
+  function damageBoss(b) {
+    b.hp--; b.hits++; b.chip = 0;
+    b.invuln = 75; b.flash = 20; b.squash = 0.3;
+    shake = 12;
+    SFX.bossHit();
+    impact(b.x + b.w / 2, b.y + b.h * 0.3, 90, true);
+    burst(b.x + b.w / 2, b.y + b.h * 0.3, '#ff5c8a', 18, 5);
+    addScore(1000, b.x + b.w / 2, b.y);
+    if (b.hp <= 0) {
+      if (G.type === 'empress' && G.phaseIdx < G.fight.length - 1) startTransform(b);
+      else bossDefeated(b);
+      return;
+    }
+    // Retreat after a hit so the fight has a rhythm instead of stomp-locking.
+    const p = b.def.pattern, s = b.state;
+    if (p === 'caster' && (s === 'rest' || s === 'descend')) setBossState(b, 'rise');
+    else if (p === 'phantom' && s === 'exposed') setBossState(b, 'rise');
+    else if (p === 'herald' && (s === 'stuck' || s === 'aim')) setBossState(b, 'rise');
+    else if (p === 'summoner' && s !== 'vanish') setBossState(b, 'vanish');
+    else if (p === 'charger' && s === 'stun') setBossState(b, 'walk');
+    else if (p === 'hopper' && s === 'tired') setBossState(b, 'idle');
+    else if (p === 'slasher' && s !== 'vanish') setBossState(b, 'vanish');
+    else if (p === 'empress' || p === 'dragon') { b.charging = false; b.shadowX = null; b.alpha = 1; setBossState(b, 'rise'); }
+  }
+
+  function bossDefeated(b) {
+    b.dying = true;
+    b.intangible = true;
+    b.charging = false;
+    G.state = 'bossDefeat';
+    G.stateTimer = G.type === 'empress' ? 210 : 150;
+    stopMusic();
+    SFX.boom();
+    G.shots.length = 0;
+    for (const e of G.enemies) if (!e.dead) killEnemy(e, 'flip', 100);
+    addScore(G.type === 'empress' ? 10000 * (G.phaseIdx + 1) : 5000, b.x + b.w / 2, b.y - 20);
+  }
+
+  // ===================== PROJECTILES & PICKUPS =====================
+  function updateShots() {
+    const php = { x: player.x, y: player.y, w: player.w, h: player.h };
+    for (let i = G.shots.length - 1; i >= 0; i--) {
+      const s = G.shots[i];
+      s.x += s.vx; s.y += s.vy; s.vy += s.g; s.rot += s.spin;
+      let remove = --s.life <= 0 || s.x < camera.x - 400 || s.x > camera.x + VIEW.w + 400 || s.y > camera.y + VIEW.h + 300 || s.y < camera.y - 700;
+      const hits = s.hw ? overlap({ x: s.x - s.hw / 2, y: s.y - s.hh / 2, w: s.hw, h: s.hh }, php) : circleHitsRect(s.x, s.y, s.r, php);
+      if (!remove && hits) {
+        if (player.star > 0 || player.grace > 0) { remove = true; impact(s.x, s.y, 36); }
+        else if (player.invuln === 0) { hurtPlayer(s); remove = !s.hw; impact(s.x, s.y, 40, true); }
+      }
+      if (remove) G.shots.splice(i, 1);
+    }
+  }
+
+  // Shared damage for player projectiles. Returns true if the projectile is spent.
+  function projectileHits(hb, power) {
+    for (const e of G.enemies) {
+      if (e.dead || e.intangible || !overlap(hb, enemyHB(e))) continue;
+      if (e.armored && e.hp > 1) { e.hp--; e.hurtT = 24; SFX.clank(); }
+      else killEnemy(e, 'flip', 150);
+      return true;
+    }
+    const b = G.boss;
+    if (b && !b.intangible && !b.dying && overlap(hb, bossHB(b))) {
+      if (b.invuln === 0) {
+        b.chip += power; b.flash = 8; SFX.clank();
+        if (b.chip >= 3) damageBoss(b);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function updateBolts() {
+    for (let i = G.bolts.length - 1; i >= 0; i--) {
+      const bo = G.bolts[i];
+      bo.t++;
+      bo.x += bo.vx;
+      let hit = --bo.life <= 0 || bo.x < camera.x - 60 || bo.x > camera.x + VIEW.w + 60;
+      if (bo.crescent) {
+        const hb = { x: bo.x - bo.w / 2, y: bo.y - bo.h / 2, w: bo.w, h: bo.h };
+        if (!hit) {
+          for (const p of G.platforms) {
+            if (!p.solid) continue;
+            const r = colRect(p);
+            if (bo.x > r.x && bo.x < r.x + r.w && bo.y > r.y + 8 && bo.y < r.y + r.h) { hit = true; break; }
+          }
+        }
+        // Crescents carve straight through enemy shots and deal 1.5 chip to bosses (2 = one boss hit).
+        for (let j = G.shots.length - 1; j >= 0; j--) {
+          const s = G.shots[j];
+          if (!s.hw && circleHitsRect(s.x, s.y, s.r, hb)) { G.shots.splice(j, 1); impact(s.x, s.y, 30); }
+        }
+        if (!hit && projectileHits(hb, 1.5)) hit = true;
+        if (hit) { impact(bo.x, bo.y, 46); G.bolts.splice(i, 1); }
+        continue;
+      }
+      bo.y += Math.sin(bo.t * 0.35) * 1.4;
+      bo.rot += 0.3;
+      if (!hit) {
+        for (const p of G.platforms) {
+          if (!p.solid) continue;
+          const r = colRect(p);
+          if (bo.x > r.x && bo.x < r.x + r.w && bo.y > r.y && bo.y < r.y + r.h) { hit = true; break; }
+        }
+      }
+      if (!hit && projectileHits({ x: bo.x - bo.r, y: bo.y - bo.r, w: bo.r * 2, h: bo.r * 2 }, 1)) hit = true;
+      for (let j = G.shots.length - 1; !hit && j >= 0; j--) {
+        const s = G.shots[j];
+        if (!s.hw && Math.hypot(s.x - bo.x, s.y - bo.y) < s.r + bo.r) { G.shots.splice(j, 1); hit = true; }
+      }
+      if (hit) { impact(bo.x, bo.y, 40); G.bolts.splice(i, 1); }
+    }
+  }
+
+  function deathLineY() {
+    if (G.type === 'vertical') return camera.y + VIEW.h + 60;
+    if (G.lavaY != null) return G.lavaY + 14;
+    return FLOOR_Y + 380;
+  }
+
+  function updatePickups() {
+    const php = { x: player.x, y: player.y, w: player.w, h: player.h };
+    for (let i = G.pickups.length - 1; i >= 0; i--) {
+      const k = G.pickups[i];
+      if (k.home) {
+        if (k.home.crumble && k.home.crumble.state === 'gone') continue;
+        k.x = k.home.x + k.offX; k.y = k.home.y + k.offY;
+      }
+      if (k.emerge > 0) { k.y -= 1; k.emerge--; continue; }
+      if (k.dropped) {
+        // Bouncing, expiring drop (lost crescent).
+        k.vy = Math.min(10, k.vy + 0.5);
+        k.x += k.vx; k.y += k.vy;
+        k.vx *= 0.985;
+        if (k.vy > 0) {
+          for (const p of G.platforms) {
+            if (!collidable(p)) continue;
+            const r = colRect(p);
+            if (k.x + k.w > r.x && k.x < r.x + r.w && k.y + k.h >= r.y && k.y + k.h - k.vy <= r.y + 6) {
+              k.y = r.y - k.h; k.vy = Math.abs(k.vy) > 2 ? -k.vy * 0.4 : 0; k.vx *= 0.7; break;
+            }
+          }
+        }
+        if (k.noGrab > 0) k.noGrab--;
+        if (--k.life <= 0 || k.y > deathLineY()) {
+          if (k.life <= 0) burst(k.x + k.w / 2, k.y + k.h / 2, '#9fd8ff', 8, 2);
+          G.pickups.splice(i, 1);
+          continue;
+        }
+        if (k.noGrab > 0 || !overlap(php, k)) continue;
+        G.pickups.splice(i, 1);
+        powers.weapon = 'crescent';
+        SFX.power();
+        floatText(k.x + k.w / 2, k.y - 6, 'Got it back!', '#9fd8ff', 14);
+        updateHud();
+        continue;
+      }
+      if (!overlap(php, k)) continue;
+      G.pickups.splice(i, 1);
+      if (k.kind === 'candy') collectCandy(k.x + k.w / 2, k.y + k.h / 2);
+      else applyPower(k.power, k.x + k.w / 2, k.y);
+    }
+    const cp = G.checkpoint;
+    if (cp && !cp.active && overlap(php, cp)) {
+      cp.active = true;
+      G.respawn = { x: cp.x + cp.w / 2 - player.w / 2, y: cp.surfaceY - player.h };
+      SFX.checkpoint();
+      ring(cp.x + cp.w / 2, cp.y + 17, '#7fffd4', 40);
+      burst(cp.x + cp.w / 2, cp.y + 17, '#b0ffe9', 16, 3);
+      floatText(cp.x + cp.w / 2, cp.y - 10, 'CHECKPOINT!', '#7fffd4', 16);
+    }
+    const pt = G.portal;
+    if (pt) {
+      pt.t++;
+      if (overlap(php, { x: pt.x + 14, y: pt.y + 16, w: pt.w - 28, h: pt.h - 20 })) stageClear();
+    }
+  }
+
+  // The original game's falling red pellets, kept as the hazard of the vertical climbs.
+  function updatePellets() {
+    if (G.type !== 'vertical') return;
+    if (G.stageTime > 180) {
+      G.pelletTimer++;
+      const d = G.d;
+      const threshold = Math.max(60, 150 - d * 18) + Math.random() * Math.max(90, 220 - d * 25);
+      if (G.pelletTimer > threshold) {
+        G.pelletTimer = 0;
+        G.pellets.push({ id: frame, x: camera.x + rand(0, VIEW.w - 12), y: camera.y - 40, vx: rand(-0.8, 0.8), vy: rand(2.0, 4.6) * (1 + d * 0.12), w: 12, h: 12 });
+      }
+    }
+    const php = { x: player.x, y: player.y, w: player.w, h: player.h };
+    for (let i = G.pellets.length - 1; i >= 0; i--) {
+      const p = G.pellets[i];
+      p.x += p.vx; p.y += p.vy;
+      if (overlap(php, p) && player.invuln === 0 && player.grace === 0) { G.pellets.splice(i, 1); hurtPlayer(p); }
+      else if (p.y > camera.y + VIEW.h + 200) G.pellets.splice(i, 1);
+    }
+  }
+
+  // ===================== CASTLE HAZARDS & WEATHER =====================
+  const FIREBAR_SPACING = 17;
+  function updateCastleHazards() {
+    const php = { x: player.x, y: player.y, w: player.w, h: player.h };
+    for (const f of G.firebars) {
+      f.ang += f.spd;
+      if (Math.abs(f.cx - (player.x + player.w / 2)) > f.n * FIREBAR_SPACING + 60) continue;
+      for (let i = 1; i <= f.n; i++) {
+        const ox = f.cx + Math.cos(f.ang) * i * FIREBAR_SPACING, oy = f.cy + Math.sin(f.ang) * i * FIREBAR_SPACING;
+        if (circleHitsRect(ox, oy, 8, php)) { hurtPlayer({ x: ox, y: oy, w: 0 }); break; }
+      }
+    }
+    for (const bb of G.bubbles) {
+      if (!bb.active) {
+        if (++bb.t >= bb.period) { bb.active = true; bb.vy = -rand(11.5, 14); bb.y = G.lavaY + 10; }
+        continue;
+      }
+      bb.y += bb.vy; bb.vy += 0.36;
+      if (bb.vy > 0 && bb.y > G.lavaY + 20) { bb.active = false; bb.t = 0; continue; }
+      if (circleHitsRect(bb.x, bb.y, 13, php)) hurtPlayer({ x: bb.x, y: bb.y, w: 0 });
+    }
+  }
+  function updateRain() {
+    if (!G.raining) return;
+    while (G.rain.length < 140) G.rain.push({ x: rand(0, VIEW.w + 200), y: rand(-VIEW.h, VIEW.h), v: rand(11, 16), l: rand(10, 22) });
+    for (const r of G.rain) {
+      r.y += r.v; r.x -= r.v * 0.25;
+      if (r.y > VIEW.h) { r.y = rand(-60, -10); r.x = rand(0, VIEW.w + 200); }
+    }
+    if (G.flashT > 0) G.flashT--;
+    else if (Math.random() < 0.0016) { G.flashT = 14; setTimeout(() => SFX.thud(), 300); }
+  }
+
+  // ===================== CAMERA =====================
+  function updateCamera(snap = false) {
+    let tx, ty;
+    if (G.type === 'vertical') {
+      tx = clamp(player.x + player.w / 2 - VIEW.w / 2, 0, V_LEVEL_W - VIEW.w);
+      ty = player.y + player.h / 2 - VIEW.h * 0.58;
+      ty = Math.min(ty, 150 - VIEW.h);
+      ty = Math.max(ty, G.topY - 220);
+      if (!snap) ty = Math.min(ty, G.camBestY + VIEW.h * 0.38);
+    } else if (G.type === 'horizontal' || G.type === 'castle') {
+      G.look = lerp(G.look, player.facing * 90, 0.04);
+      tx = clamp(player.x + player.w / 2 - VIEW.w * 0.42 + G.look, G.minX, G.maxX - VIEW.w);
+      ty = Math.min(0, player.y - VIEW.h * 0.32);
+    } else { tx = 0; ty = 0; }
+    if (snap) { camera.x = tx; camera.y = ty; }
+    else { camera.x += (tx - camera.x) * 0.14; camera.y += (ty - camera.y) * 0.12; }
+    if (G.type === 'vertical') G.camBestY = Math.min(G.camBestY, camera.y);
+  }
+
+  // ===================== MAIN UPDATE =====================
+  function update() {
+    frame++;
+    if (shake > 0) shake = Math.max(0, shake - 0.8);
+    if (G.fade > 0 && G.state !== 'clear') G.fade = Math.max(0, G.fade - 0.04);
+
+    if (G.state === 'intro') {
+      G.stateTimer--;
+      updatePlatforms();
+      updateParticles();
+      updateRain();
+      if (G.stateTimer <= 0 || (G.stateTimer < 130 && pressed(...JUMP_KEYS))) {
+        G.state = 'play';
+        if ((G.type === 'boss' || G.type === 'empress') && !G.boss) spawnBoss();
+      }
+      return;
+    }
+    if (G.state === 'clear') {
+      G.stateTimer--;
+      player.clearT++;
+      const pt = G.portal;
+      if (pt) {
+        player.x = lerp(player.x, pt.x + pt.w / 2 - player.w / 2, 0.12);
+        player.y = lerp(player.y, pt.y + pt.h / 2 - player.h / 2, 0.12);
+        if (frame % 3 === 0) burst(pt.x + pt.w / 2, pt.y + pt.h / 2, '#ffe066', 2, 3);
+      }
+      if (G.stateTimer < 30) G.fade = Math.min(1, G.fade + 0.04);
+      updatePlatforms();
+      updateParticles();
+      if (G.stateTimer <= 0) nextStage();
+      return;
+    }
+    if (G.state === 'bossDefeat') {
+      G.stateTimer--;
+      const b = G.boss;
+      const flees = G.type === 'empress' && G.wi < WORLDS.length - 1;
+      if (b) {
+        b.shakeX = rand(-4, 4);
+        if (G.stateTimer % 7 === 0) { impact(b.x + rand(0, b.w), b.y + rand(0, b.h), rand(60, 110), Math.random() < 0.5); shake = 8; }
+        if (G.stateTimer % 35 === 0) SFX.boom();
+        if (flees && G.stateTimer < 110) { b.y -= 3; b.alpha = Math.max(0, G.stateTimer / 110); if (frame % 3 === 0) burst(b.x + rand(0, b.w), b.y + b.h, '#b04dff', 2, 3); }
+        else if (G.stateTimer < 50) b.alpha = G.stateTimer / 50;
+      }
+      updatePlatforms(); updatePlayer(); updateEnemies(); updatePickups(); updateParticles();
+      updateCamera();
+      if (G.stateTimer <= 0) {
+        if (b) burst(b.x + b.w / 2, b.y + b.h / 2, '#ffd700', 40, 7);
+        G.boss = null;
+        placePortalAt(VIEW.w / 2, FLOOR_Y);
+        if (health < maxHealth) { addHealth(1); floatText(VIEW.w / 2, FLOOR_Y - 140, '+1 ♥', '#ff6b8b', 22); }
+        playMusic(TRACKS.clear, false);
+        G.state = 'play';
+      }
+      return;
+    }
+    if (G.state !== 'play') return;
+
+    G.stageTime++;
+    updatePlatforms();
+    updatePlayer();
+    if (!gameRunning) return;
+    updateEnemies();
+    updateBoss();
+    updateShots();
+    updateBolts();
+    updatePellets();
+    updateCastleHazards();
+    updatePickups();
+    updateParticles();
+    updateRain();
+    updateCamera();
+
+    if (G.state === 'play' && gameRunning && player.y + (G.lavaY != null ? player.h : 0) > deathLineY()) {
+      if (G.lavaY != null) { SFX.sizzle(); burst(player.x + player.w / 2, G.lavaY, '#d24dff', 16, 4); }
+      fallDeath();
+    }
+  }
+
+  // ===================== RENDERING =====================
+  const BG_TOP = { sky: 'rgb(60,130,215)', sunny: 'rgb(150,195,160)', rainy: 'rgb(60,82,84)', fortress: '#0b0610', lissome: 'rgb(110,170,225)' };
+  // Draws a horizontally tiling (mirrored) panorama. zoom > 1 enlarges it; by overrides the vertical placement.
+  function drawPanorama(key, parX, parY, zoom = 1, byOverride = null) {
+    const bg = BGS[key];
+    ctx.fillStyle = BG_TOP[key] || SKY;
+    ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+    const im = getImg(bg.src);
+    if (!imgReady(im)) return;
+    const srcH = im.naturalHeight * bg.keep;
+    const dh = (bg.bottom + 30) * zoom, s = dh / srcH, dw = im.naturalWidth * s;
+    const by = byOverride != null ? byOverride : bg.bottom - dh - camera.y * parY;
+    let off = -(camera.x * parX) % (dw * 2);
+    if (off > 0) off -= dw * 2;
+    if (parX === 0) off = (VIEW.w - dw) / 2;
+    for (let j = 0; off + j * dw < VIEW.w; j++) {
+      const x0 = off + j * dw;
+      if (x0 + dw < 0) continue;
+      if (j & 1) { ctx.save(); ctx.translate(x0 + dw, by); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, im.naturalWidth, srcH, 0, 0, dw, dh); ctx.restore(); }
+      else ctx.drawImage(im, 0, 0, im.naturalWidth, srcH, x0, by, dw, dh);
+    }
+    if (bg.fill && by + dh < VIEW.h) {
+      const g = ctx.createLinearGradient(0, by + dh, 0, by + dh + 90);
+      g.addColorStop(0, bg.fillTop); g.addColorStop(1, bg.fill);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, by + dh - 1, VIEW.w, VIEW.h - (by + dh) + 1);
+    }
+  }
+  function climbProgress() { return G.topY < 0 ? clamp(-camera.y / -G.topY, 0, 1) : 0; }
+
+  function drawBackground() {
+    if (G.type === 'vertical' && G.bgKey === 'space') {
+      const im = getImg(ART.space);
+      ctx.fillStyle = '#05030f';
+      ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+      if (!imgReady(im)) return;
+      const s = VIEW.w / im.naturalWidth * 1.08;
+      const dw = im.naturalWidth * s, dh = im.naturalHeight * s, ox = (VIEW.w - dw) / 2;
+      let off = (-camera.y * 0.25) % (dh * 2);
+      if (off < 0) off += dh * 2;
+      // Alternate tiles are mirrored so the wrap is seamless.
+      for (let j = -2; j <= 1; j++) {
+        const y0 = off + j * dh;
+        if (y0 > VIEW.h || y0 + dh < 0) continue;
+        if (j & 1) {
+          ctx.save(); ctx.translate(ox, y0 + dh); ctx.scale(1, -1); ctx.drawImage(im, 0, 0, dw, dh); ctx.restore();
+        } else ctx.drawImage(im, ox, y0, dw, dh);
+      }
+    } else if (G.type === 'vertical') {
+      // Panorama slides down as you climb, and the sky deepens toward the top.
+      const zoom = 1.45, dh = (BGS[G.bgKey].bottom + 30) * zoom, pr = climbProgress();
+      drawPanorama(G.bgKey, 0.15, 0, zoom, VIEW.h + 20 - dh + pr * (dh - VIEW.h - 40));
+      if (G.bgKey === 'sky') {
+        ctx.fillStyle = `rgba(14,18,70,${pr * 0.6})`;
+        ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+        if (pr > 0.35) {
+          ctx.fillStyle = `rgba(255,255,255,${(pr - 0.35) * 1.2})`;
+          for (let i = 0; i < 60; i++) {
+            const sx = (i * 137.5) % VIEW.w, sy = ((i * 89.3) % VIEW.h + (-camera.y * 0.05)) % VIEW.h;
+            ctx.fillRect(sx, sy, 2, 2);
+          }
+        }
+      }
+    } else if (G.type === 'horizontal' || G.type === 'castle') {
+      drawPanorama(G.bgKey, 0.35, 0.35);
+      if (G.tint) {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = G.tint;
+        ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      if (G.type === 'castle') { ctx.fillStyle = 'rgba(10,0,20,0.25)'; ctx.fillRect(0, 0, VIEW.w, VIEW.h); }
+    } else if (G.bgKey && BGS[G.bgKey]) {
+      drawPanorama(G.bgKey, 0, 0, 1);
+      ctx.fillStyle = G.type === 'empress' ? 'rgba(20,0,30,0.35)' : 'rgba(0,0,0,0.18)';
+      ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+      if (G.type === 'empress') {
+        const g = ctx.createRadialGradient(VIEW.w / 2, VIEW.h * 0.4, 60, VIEW.w / 2, VIEW.h * 0.4, VIEW.w * 0.7);
+        g.addColorStop(0, `rgba(180,60,255,${0.12 + Math.sin(frame * 0.03) * 0.05})`); g.addColorStop(1, 'rgba(0,0,0,0.45)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+      }
+    } else {
+      ctx.fillStyle = '#0a0414';
+      ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+      const im = getImg(ART.vortex);
+      if (imgReady(im)) {
+        const pulse = 1 + Math.sin(frame * 0.02) * 0.02;
+        const s = VIEW.w / im.naturalWidth * 1.05 * pulse;
+        const dw = im.naturalWidth * s, dh = im.naturalHeight * s;
+        ctx.drawImage(im, (VIEW.w - dw) / 2, VIEW.h * 0.42 - dh * 0.3, dw, dh);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+    }
+  }
+
+  function inView(x, y, w, h, m = 60) {
+    return x + w > camera.x - m && x < camera.x + VIEW.w + m && y + h > camera.y - m && y < camera.y + VIEW.h + m;
+  }
+
+  function drawGround(p) {
+    const im = getImg(PLAT_ART.land.src);
+    const bottom = camera.y + VIEW.h + 40;
+    ctx.fillStyle = GROUND_DARK;
+    if (!imgReady(im)) {
+      ctx.fillStyle = '#4a8a2a'; ctx.fillRect(p.x, p.y + p.inset, p.w, 20);
+      ctx.fillStyle = GROUND_DARK; ctx.fillRect(p.x, p.y + p.inset + 20, p.w, Math.max(0, bottom - p.y));
+      return;
+    }
+    const nW = im.naturalWidth, nH = im.naturalHeight, s = p.h / nH;
+    const capSrc = Math.round(nW * 0.11), capW = capSrc * s;
+    const midSrcW = nW - capSrc * 2, midW = midSrcW * s;
+    // Seamless joins: a side that touches a neighbouring segment at the same height gets no cliff cap.
+    const lCap = p.joinL ? 0 : capW, rCap = p.joinR ? 0 : capW;
+    if (bottom > p.y + p.h * 0.5) ctx.fillRect(p.x + lCap * 0.6, p.y + p.h * 0.5, p.w - (lCap + rCap) * 0.6, bottom - (p.y + p.h * 0.5));
+    if (!p.joinL) ctx.drawImage(im, 0, 0, capSrc, nH, p.x, p.y, capW + 0.5, p.h);
+    const end = p.x + p.w - rCap;
+    let xx = p.x + lCap;
+    const startX = Math.max(xx, camera.x - midW - 40);
+    if (startX > xx) xx += Math.floor((startX - xx) / midW) * midW;
+    while (xx < end && xx < camera.x + VIEW.w + 40) {
+      const wd = Math.min(midW, end - xx);
+      ctx.drawImage(im, capSrc, 0, wd / s, nH, xx, p.y, wd + 0.6, p.h);
+      xx += wd;
+    }
+    if (!p.joinR) ctx.drawImage(im, nW - capSrc, 0, capSrc, nH, p.x + p.w - capW, p.y, capW, p.h);
+  }
+  function markGroundJoins() {
+    const grounds = G.platforms.filter(p => p.kind === 'ground');
+    for (const a of grounds) for (const b of grounds) {
+      if (a === b || Math.abs(a.y - b.y) > 1) continue;
+      if (Math.abs(a.x + a.w - b.x) < 2) { a.joinR = true; b.joinL = true; }
+    }
+  }
+
+  function roundRectPath(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  // Item blocks use inlaid gold/black sandstone textures; spent blocks become dull carved gold.
+  function drawBlock(p) {
+    const by = p.y - (p.bump > 0 ? Math.sin((10 - p.bump) / 10 * Math.PI) * 8 : 0);
+    const key = p.used ? 'simple_carved_gold_block' : p.content === 'power' ? 'smooth_polished_inlaid_gold_black_sandstone' : 'smooth_inlaid_gold_black_sandstone';
+    const spr = cachedSprite(TEX[key], p.w, p.h, 'pixel');
+    if (spr) drawCached(spr, p.x, by, p.w, p.h);
+    else { ctx.fillStyle = '#c9a227'; ctx.fillRect(p.x, by, p.w, p.h); }
+    if (p.used) {
+      ctx.fillStyle = 'rgba(20,10,0,0.55)';
+      ctx.fillRect(p.x, by, p.w, p.h);
+      return;
+    }
+    // Moving shimmer so live blocks read as "hit me".
+    const sweep = ((frame * 1.6 + p.x * 0.7) % 160) - 40;
+    if (sweep > -10 && sweep < p.w + 10) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(p.x, by, p.w, p.h); ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createLinearGradient(p.x + sweep - 12, by, p.x + sweep + 12, by + p.h);
+      g.addColorStop(0, 'rgba(255,240,180,0)'); g.addColorStop(0.5, 'rgba(255,240,180,0.55)'); g.addColorStop(1, 'rgba(255,240,180,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(p.x, by, p.w, p.h);
+      ctx.restore();
+    }
+    ctx.strokeStyle = `rgba(255,215,0,${0.45 + Math.sin(frame * 0.1 + p.x) * 0.25})`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(p.x + 1, by + 1, p.w - 2, p.h - 2);
+  }
+
+  function drawChain(p) {
+    for (const pc of p.pieces) {
+      const a = PLAT_ART[pc.art];
+      const px = p.x - p.offX + pc.off, py = p.y - p.ph * a.top;
+      if (px > camera.x + VIEW.w + 40 || px + p.pw < camera.x - 40) continue;
+      const spr = cachedSprite(a.src, p.pw, p.ph, 'none');
+      if (!spr) { ctx.fillStyle = '#3d6b2a'; ctx.fillRect(px, p.y, p.pw, 40); continue; }
+      if (pc.flip) { ctx.save(); ctx.translate(px + p.pw, py); ctx.scale(-1, 1); drawCached(spr, 0, 0, p.pw, p.ph); ctx.restore(); }
+      else drawCached(spr, px, py, p.pw, p.ph);
+    }
+  }
+  function drawLava() {
+    if (G.lavaY == null) return;
+    const y = G.lavaY, x0 = camera.x - 20, x1 = camera.x + VIEW.w + 20, bottom = camera.y + VIEW.h + 20;
+    const g = ctx.createLinearGradient(0, y - 6, 0, y + 90);
+    g.addColorStop(0, '#ff8cff'); g.addColorStop(0.15, '#c22bd6'); g.addColorStop(0.6, '#5a0a6a'); g.addColorStop(1, '#1d0026');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x0, bottom);
+    for (let x = x0; x <= x1; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.03 + frame * 0.06) * 4 + Math.sin(x * 0.011 - frame * 0.03) * 3);
+    ctx.lineTo(x1, bottom);
+    ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gl = ctx.createLinearGradient(0, y - 60, 0, y);
+    gl.addColorStop(0, 'rgba(200,60,255,0)'); gl.addColorStop(1, 'rgba(200,60,255,0.28)');
+    ctx.fillStyle = gl;
+    ctx.fillRect(x0, y - 60, x1 - x0, 60);
+    ctx.restore();
+  }
+  function drawCastleHazards() {
+    const orb = cachedSprite(ART.enemyShots[1], 20, 20, 'none');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of G.firebars) {
+      if (!inView(f.cx - 130, f.cy - 130, 260, 260)) continue;
+      const hub = cachedSprite(ART.shotOrb, 30, 30, 'none');
+      if (hub) drawCached(hub, f.cx - 15, f.cy - 15, 30, 30);
+      for (let i = 1; i <= f.n; i++) {
+        const ox = f.cx + Math.cos(f.ang) * i * FIREBAR_SPACING, oy = f.cy + Math.sin(f.ang) * i * FIREBAR_SPACING;
+        if (orb) drawCached(orb, ox - 10, oy - 10, 20, 20);
+        else { ctx.fillStyle = '#f2a'; ctx.beginPath(); ctx.arc(ox, oy, 8, 0, 7); ctx.fill(); }
+      }
+    }
+    const big = cachedSprite(ART.shotOrb, 34, 34, 'none');
+    for (const bb of G.bubbles) {
+      if (!bb.active || !inView(bb.x - 20, bb.y - 20, 40, 40)) continue;
+      ctx.save(); ctx.translate(bb.x, bb.y); ctx.rotate(bb.vy > 0 ? Math.PI : 0);
+      if (big) drawCached(big, -17, -17, 34, 34);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawPlatforms() {
+    const glow = G.type === 'vertical' && G.bgKey === 'space';
+    for (const p of G.platforms) {
+      if (p.kind === 'ground') { if (p.x < camera.x + VIEW.w + 40 && p.x + p.w > camera.x - 40) drawGround(p); continue; }
+      if (p.kind === 'chain') { if (p.x < camera.x + VIEW.w + 60 && p.x + p.w > camera.x - 60) drawChain(p); continue; }
+      if (!inView(p.x, p.y, p.w, p.h)) continue;
+      if (p.kind === 'block') { drawBlock(p); continue; }
+      const c = p.crumble;
+      if (c && c.state === 'gone') continue;
+      let ox = 0, alpha = 1;
+      if (c && c.state === 'shaking') ox = rand(-2, 2);
+      if (c && c.state === 'falling') alpha = Math.max(0, 1 - c.t2 / 60);
+      ctx.globalAlpha = alpha;
+      const spr = cachedSprite(PLAT_ART[p.art].src, p.w, p.h, glow ? 'glow|gold' : 'none');
+      if (spr) drawCached(spr, p.x + ox, p.y, p.w, p.h);
+      else { ctx.fillStyle = p.cloud ? '#e8eef8' : '#5a9a3a'; ctx.fillRect(p.x, p.y + p.inset, p.w, p.h - p.inset); }
+      if (c && c.state === 'idle') {
+        // Cracks hint that this one will give way.
+        const r = colRect(p);
+        ctx.strokeStyle = 'rgba(110,50,150,0.7)'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(r.x + r.w * 0.3, r.y + 4); ctx.lineTo(r.x + r.w * 0.36, r.y + 12); ctx.lineTo(r.x + r.w * 0.33, r.y + 20);
+        ctx.moveTo(r.x + r.w * 0.66, r.y + 4); ctx.lineTo(r.x + r.w * 0.6, r.y + 13);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawCheckpoint() {
+    const cp = G.checkpoint;
+    if (!cp || !inView(cp.x, cp.y, cp.w, cp.h)) return;
+    const cx = cp.x + cp.w / 2;
+    ctx.strokeStyle = cp.active ? '#7fffd4' : '#d8d8d8'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(cx, cp.surfaceY); ctx.lineTo(cx, cp.y + 30); ctx.stroke();
+    const spr = cachedSprite(cp.active ? ART.checkpointOn : ART.checkpointOff, 34, 34, 'coin|' + (cp.active ? '#7fffd4' : '#ffd700'));
+    const sx = cp.active ? Math.abs(Math.cos(frame * 0.05)) * 0.8 + 0.2 : 1;
+    ctx.save();
+    ctx.translate(cx, cp.y + 17 + Math.sin(frame * 0.06) * 2);
+    ctx.scale(sx, 1);
+    if (cp.active) { ctx.shadowColor = '#7fffd4'; ctx.shadowBlur = 16; }
+    if (spr) drawCached(spr, -17, -17, 34, 34);
+    else { ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+
+  // The castle's exit is the throne-room door, built from the dark Scholia door textures.
+  function drawDoor(pt) {
+    const fr = 16, cx = pt.x + pt.w / 2;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gl = ctx.createRadialGradient(cx, pt.y + pt.h / 2, 10, cx, pt.y + pt.h / 2, 130);
+    gl.addColorStop(0, `rgba(190,70,255,${0.35 + Math.sin(frame * 0.06) * 0.12})`); gl.addColorStop(1, 'rgba(190,70,255,0)');
+    ctx.fillStyle = gl;
+    ctx.fillRect(cx - 130, pt.y - 40, 260, pt.h + 40);
+    ctx.restore();
+    const seg = pt.h / 3;
+    ['fancy_dark_scholia_door_top', 'fancy_dark_scholia_door_middle', 'fancy_dark_scholia_door_bottom'].forEach((k, i) => {
+      const spr = cachedSprite(TEX[k], pt.w, seg, 'pixel');
+      if (spr) drawCached(spr, pt.x, pt.y + i * seg, pt.w, seg);
+    });
+    ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 3;
+    ctx.strokeRect(pt.x - 2, pt.y - 2, pt.w + 4, pt.h + 2);
+    drawStar(cx, pt.y - fr - 14 + Math.sin(frame * 0.08) * 3, 9, '#ffd700');
+  }
+
+  function drawPortal() {
+    const pt = G.portal;
+    if (!pt || !inView(pt.x, pt.y, pt.w, pt.h, 120)) return;
+    if (pt.door) { drawDoor(pt); return; }
+    const cx = pt.x + pt.w / 2, cy = pt.y + pt.h / 2, t = frame * 0.05;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gl = ctx.createRadialGradient(cx, cy, 6, cx, cy, 90);
+    gl.addColorStop(0, 'rgba(255,240,170,0.75)'); gl.addColorStop(0.45, 'rgba(255,200,60,0.25)'); gl.addColorStop(1, 'rgba(255,200,60,0)');
+    ctx.fillStyle = gl;
+    ctx.beginPath(); ctx.arc(cx, cy, 90, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    const inner = ctx.createRadialGradient(cx, cy, 2, cx, cy, 44);
+    inner.addColorStop(0, '#fffbe0'); inner.addColorStop(0.5, '#c9a6ff'); inner.addColorStop(1, '#5b2a9a');
+    ctx.fillStyle = inner;
+    ctx.beginPath(); ctx.ellipse(cx, cy, 30, 44, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = `rgba(255,255,255,${0.5 - i * 0.12})`;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 22 - i * 6, 34 - i * 9, 0, t * (1 + i * 0.5), t * (1 + i * 0.5) + Math.PI * 1.2); ctx.stroke();
+    }
+    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 5; ctx.shadowColor = 'gold'; ctx.shadowBlur = 18;
+    ctx.beginPath(); ctx.ellipse(cx, cy, 33, 47, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    const spr = cachedSprite(ART.goal, 44, 36, 'glow|#fffbe0');
+    if (spr) drawCached(spr, cx - 22, cy - 18 + Math.sin(frame * 0.08) * 4, 44, 36);
+  }
+
+  function drawPickups() {
+    for (const k of G.pickups) {
+      if (!inView(k.x, k.y, k.w, k.h)) continue;
+      if (k.home && k.home.crumble && k.home.crumble.state === 'gone') continue;
+      if (k.dropped && k.life < 100 && frame % 8 < 4) continue;
+      const bob = k.emerge > 0 || k.dropped ? 0 : Math.sin(frame * 0.08 + k.bob) * 3;
+      if (k.kind === 'candy') {
+        const spr = cachedSprite(k.src, k.w, k.h, 'coin|#ffd700');
+        const sx = 0.75 + Math.abs(Math.cos(frame * 0.04 + k.bob)) * 0.25;
+        ctx.save();
+        ctx.translate(k.x + k.w / 2, k.y + k.h / 2 + bob);
+        ctx.scale(sx, 1);
+        if (spr) drawCached(spr, -k.w / 2, -k.h / 2, k.w, k.h);
+        else { ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.arc(0, 0, k.w / 2, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      } else {
+        const r = 26 + Math.sin(frame * 0.1) * 3;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(k.x + k.w / 2, k.y + k.h / 2 + bob, 4, k.x + k.w / 2, k.y + k.h / 2 + bob, r);
+        g.addColorStop(0, 'rgba(255,250,200,0.6)'); g.addColorStop(1, 'rgba(255,220,100,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(k.x + k.w / 2, k.y + k.h / 2 + bob, r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        const tall = k.power === 'crescent';
+        const dw = tall ? 24 : k.w, dh = tall ? 44 : k.h, dx = k.x + (k.w - dw) / 2, dy = k.y + (k.h - dh) / 2;
+        const spr = cachedSprite(k.src, dw, dh, 'glow|#fffbe0');
+        if (spr) drawCached(spr, dx, dy + bob, dw, dh);
+        else { ctx.fillStyle = '#fff'; ctx.fillRect(k.x, k.y + bob, k.w, k.h); }
+      }
+    }
+  }
+
+  const OUTLINE = { normal: 'outline|rgba(210,185,255,0.95)|2', armored: 'outline|rgba(150,215,255,0.98)|2.5', spiky: 'outline|rgba(255,70,70,0.98)|2.5' };
+  function drawEnemies() {
+    for (const e of G.enemies) {
+      if (!inView(e.x, e.y, e.w, e.h)) continue;
+      const fx = e.spiky ? OUTLINE.spiky : (e.armored && e.hp > 1) ? OUTLINE.armored : OUTLINE.normal;
+      const spr = cachedSprite(e.def.src, e.w, e.h, fx);
+      ctx.save();
+      let alpha = e.alpha;
+      if (e.dead && e.deathType === 'squash') alpha *= 1 - e.deadT / 26;
+      if (e.hurtT > 0 && frame % 4 < 2) alpha *= 0.4;
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.translate(e.x + e.w / 2, e.y + e.h);
+      if (e.dead && e.deathType === 'squash') ctx.scale(1.3, 0.3);
+      else if (e.dead) { ctx.translate(0, -e.h / 2); ctx.rotate(e.rot); ctx.scale(1, -1); ctx.translate(0, e.h / 2); }
+      else if (e.kind === 'ground') {
+        ctx.rotate(Math.sin(e.t * 0.2) * 0.07);
+        if (e.ai === 'hop' && e.hopVy !== 0) ctx.scale(0.9, 1.1);
+      }
+      if (e.kind === 'fly' && e.def.faces && e.dir < 0) ctx.scale(-1, 1);
+      if (!e.dead && e.ai === 'spit' && e.shootT < 24) {
+        ctx.fillStyle = 'rgba(120,255,120,0.35)';
+        ctx.beginPath(); ctx.arc(0, -e.h * 0.6, e.w * 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+      if (spr) drawCached(spr, -e.w / 2, -e.h, e.w, e.h);
+      else { ctx.fillStyle = '#2a1640'; ctx.fillRect(-e.w / 2, -e.h, e.w, e.h); }
+      ctx.restore();
+    }
+  }
+
+  function drawDizzy(cx, y, n = 3) {
+    for (let i = 0; i < n; i++) {
+      const a = frame * 0.12 + i * Math.PI * 2 / n;
+      drawStar(cx + Math.cos(a) * 26, y + Math.sin(a) * 7, 6, '#ffe066');
+    }
+  }
+  function drawStar(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const rr = i % 2 ? r * 0.4 : r, a = i * Math.PI / 4 - Math.PI / 2;
+      ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawBoss() {
+    const b = G.boss;
+    if (!b) return;
+    if (b.shadowX != null) {
+      const pulse = 0.5 + Math.sin(frame * 0.3) * 0.2;
+      ctx.fillStyle = `rgba(120,0,40,${pulse})`;
+      ctx.beginPath(); ctx.ellipse(b.shadowX, FLOOR_Y + 2, b.w * 0.45, 12, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    if (b.alpha <= 0.01) return;
+    // Full-colour art (Empress, princess) gets a softer rim than the black darkling silhouettes.
+    const rich = b.def.pattern === 'empress' || b.def.pattern === 'dragon' || b.def.pattern === 'slasher';
+    const fx = rich ? 'outline|rgba(190,90,255,0.75)|2' : 'outline|rgba(255,90,140,0.95)|3';
+    const spr = cachedSprite(b.def.src, b.w, b.h, fx);
+    ctx.save();
+    let alpha = b.alpha;
+    if (b.invuln > 0 && b.state !== 'transform' && frame % 6 < 3) alpha *= 0.45;
+    ctx.globalAlpha = alpha;
+    ctx.translate(b.x + b.w / 2 + (b.shakeX || 0), b.y + b.h);
+    ctx.scale(1 + b.squash, 1 - b.squash);
+    if (b.charging) {
+      const col = typeof b.charging === 'string' ? b.charging : '#ff285a';
+      ctx.globalAlpha = alpha * (0.3 + Math.sin(frame * 0.5) * 0.15);
+      const g = ctx.createRadialGradient(0, -b.h / 2, 4, 0, -b.h / 2, b.w * 0.65);
+      g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, -b.h / 2, b.w * 0.65, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = alpha;
+    }
+    const flip = b.def.facesRight ? b.facing < 0 : false;
+    if (flip) ctx.scale(-1, 1);
+    if (b.morph) {
+      // Transformation: crossfade from the current form into the next.
+      const ms = bossDims(b.morph), mspr = cachedSprite(b.morph.src, ms.w, ms.h, fx);
+      ctx.globalAlpha = alpha * (1 - b.morphT);
+      if (spr) drawCached(spr, -b.w / 2, -b.h, b.w, b.h);
+      ctx.globalAlpha = alpha * b.morphT;
+      const oy = (b.h - ms.h) / 2;
+      if (mspr) drawCached(mspr, -ms.w / 2, -ms.h + oy, ms.w, ms.h);
+      if (frame % 10 < 5) {
+        const sil = cachedSprite(b.def.src, b.w, b.h, 'silhouette|#ffffff');
+        ctx.globalAlpha = 0.35 * (1 - b.morphT);
+        if (sil) drawCached(sil, -b.w / 2, -b.h, b.w, b.h);
+      }
+    } else {
+      if (spr) drawCached(spr, -b.w / 2, -b.h, b.w, b.h);
+      else { ctx.fillStyle = '#300'; ctx.fillRect(-b.w / 2, -b.h, b.w, b.h); }
+    }
+    if (b.flash > 0) {
+      const sil = cachedSprite(b.def.src, b.w, b.h, 'silhouette|#ffffff');
+      if (sil) { ctx.globalAlpha = alpha * (b.flash / 20); drawCached(sil, -b.w / 2, -b.h, b.w, b.h); }
+    }
+    ctx.restore();
+    if (VULNERABLE_STATES[b.state] && !b.dying) drawDizzy(b.x + b.w / 2, b.y + 6, b.w > 200 ? 5 : 3);
+  }
+
+  function drawPlayer() {
+    if (player.grace > 0 && frame % 10 < 4) return;
+    const [nw, nh] = nativeDims('player');
+    const dh = 62, dw = dh * nw / nh;
+    let alpha = 1;
+    if (player.invuln > 0 && frame % 8 < 4) alpha = 0.35;
+    const cx = player.x + player.w / 2, by = player.y + player.h + 3;
+    if (player.star > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(cx, by - dh / 2, 6, cx, by - dh / 2, 48);
+      g.addColorStop(0, `hsla(${(frame * 12) % 360},100%,70%,0.7)`); g.addColorStop(1, 'hsla(0,100%,70%,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, by - dh / 2, 48, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, by);
+    if (G.state === 'clear') {
+      const s = Math.max(0.05, 1 - player.clearT / 70);
+      ctx.translate(0, -dh / 2); ctx.rotate(player.clearT * 0.25); ctx.scale(s, s); ctx.translate(0, dh / 2);
+    }
+    ctx.scale(1 + player.squash, 1 - player.squash);
+    if (player.facing === 1) ctx.scale(-1, 1);
+    const spr = cachedSprite(ART.player, dw, dh, 'none');
+    if (spr) drawCached(spr, -dw / 2, -dh, dw, dh);
+    else { ctx.font = '40px Arial'; ctx.textAlign = 'center'; ctx.fillText('👩', 0, -6); }
+    ctx.restore();
+    if (powers.shield && G.state !== 'clear') {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,215,0,${0.45 + Math.sin(frame * 0.15) * 0.2})`;
+      ctx.lineWidth = 3; ctx.shadowColor = 'gold'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.ellipse(cx, by - dh / 2, dw * 0.85, dh * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawProjectiles() {
+    for (const bo of G.bolts) {
+      if (bo.crescent) {
+        const spr = cachedSprite(ART.crescent, bo.w, bo.h, 'none');
+        ctx.save(); ctx.translate(bo.x, bo.y);
+        if (bo.dir < 0) ctx.scale(-1, 1);
+        ctx.globalCompositeOperation = 'lighter';
+        for (let k = 2; k >= 0; k--) {
+          ctx.globalAlpha = k === 0 ? 1 : 0.25 / k;
+          if (spr) drawCached(spr, -bo.w / 2 - k * 10, -bo.h / 2, bo.w, bo.h);
+        }
+        if (!spr) { ctx.strokeStyle = '#6cf'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(-10, 0, 26, -1.2, 1.2); ctx.stroke(); }
+        ctx.restore();
+        continue;
+      }
+      const spr = cachedSprite(bo.src, 28, 28, 'none');
+      ctx.save(); ctx.translate(bo.x, bo.y); ctx.rotate(bo.rot);
+      if (spr) drawCached(spr, -14, -14, 28, 28);
+      else { ctx.fillStyle = '#6cf'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+    for (const s of G.shots) {
+      const sw = s.sw || s.size, sh = s.sh || s.size;
+      if (!inView(s.x - sw / 2, s.y - sh / 2, sw, sh)) continue;
+      const spr = cachedSprite(s.src, sw, sh, s.fx);
+      ctx.save(); ctx.translate(s.x, s.y);
+      if (s.hw) {
+        if (s.flip) ctx.scale(-1, 1);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.3;
+        if (spr) drawCached(spr, -sw / 2 - 12, -sh / 2, sw, sh);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.rotate(s.aim ? Math.atan2(s.vy, s.vx) - Math.PI / 2 : s.rot);
+        if (s.wave) { ctx.globalCompositeOperation = 'lighter'; ctx.scale(1.2, 0.9); }
+      }
+      if (spr) drawCached(spr, -sw / 2, -sh / 2, sw, sh);
+      else { ctx.fillStyle = '#f24'; ctx.beginPath(); ctx.arc(0, 0, s.r, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+    for (const p of G.pellets) {
+      const cx = p.x + p.w / 2, cy = p.y + p.h / 2, r = p.w / 2;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 4.2);
+      g.addColorStop(0, 'rgba(255,32,32,0.95)'); g.addColorStop(0.35, 'rgba(255,32,32,0.22)'); g.addColorStop(1, 'rgba(255,32,32,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, cy, r * 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#ff2222';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      const t = frame * 0.12;
+      ctx.strokeStyle = 'rgba(255,32,32,0.85)'; ctx.lineWidth = 1;
+      for (let s = 0; s < 4; s++) {
+        const phase = p.id * 13.37 + s * 9.19, ang = (phase + t) % (Math.PI * 2);
+        const dist = r * (1.2 + (Math.sin(phase + t * 1.3) + 1) * 0.6);
+        const sx = cx + Math.cos(ang) * dist, sy = cy + Math.sin(ang) * dist, len = 2 + (Math.sin(phase + t * 2.1) + 1) * 2;
+        ctx.beginPath(); ctx.moveTo(sx - len, sy); ctx.lineTo(sx + len, sy); ctx.moveTo(sx, sy - len); ctx.lineTo(sx, sy + len); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawParticles() {
+    for (const p of G.particles) {
+      const a = clamp(p.life / p.max, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = a;
+      if (p.type === 'spark') {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      } else if (p.type === 'dust') {
+        ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1.4 - a * 0.4), 0, Math.PI * 2); ctx.fill();
+      } else if (p.type === 'star') {
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot); drawStar(0, 0, p.size * (1.2 - a * 0.4), p.color);
+      } else if (p.type === 'ring') {
+        ctx.strokeStyle = p.color; ctx.lineWidth = 3 * a;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1.6 - a), 0, Math.PI * 2); ctx.stroke();
+      } else if (p.type === 'img' || p.type === 'candyPop') {
+        const sz = p.type === 'img' ? p.size * (0.6 + (1 - a) * 0.6) : p.size;
+        const spr = cachedSprite(p.src, p.size, p.size, p.type === 'candyPop' ? 'coin|#ffd700' : 'none');
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        if (p.type === 'img') ctx.globalCompositeOperation = 'lighter';
+        if (spr) drawCached(spr, -sz / 2, -sz / 2, sz, sz);
+      }
+      ctx.restore();
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const t of G.texts) {
+      ctx.globalAlpha = clamp(t.life / 20, 0, 1);
+      ctx.font = `bold ${t.size}px "Trebuchet MS", Arial`;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.strokeText(t.text, t.x, t.y);
+      ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function label(text, x, y, size, color, align = 'center') {
+    ctx.font = `bold ${size}px "Trebuchet MS", Arial`;
+    ctx.textAlign = align; ctx.textBaseline = 'middle';
+    ctx.lineWidth = Math.max(3, size / 7); ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color; ctx.fillText(text, x, y);
+  }
+
+  function drawOverlay() {
+    // Progress meter.
+    if (G.type === 'vertical' && G.topY < 0) {
+      const pr = clamp((-(player.y + player.h)) / (-G.topY), 0, 1);
+      const x = VIEW.w - 14, y0 = 70, y1 = VIEW.h - 40;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x - 3, y0, 6, y1 - y0);
+      ctx.fillStyle = '#ffd700'; ctx.fillRect(x - 3, y1 - (y1 - y0) * pr, 6, (y1 - y0) * pr);
+      drawStar(x, y0 - 8, 7, '#ffe066');
+    } else if ((G.type === 'horizontal' || G.type === 'castle') && G.portal) {
+      const pr = clamp(player.x / G.portal.x, 0, 1);
+      const x0 = VIEW.w / 2 - 150, x1 = VIEW.w / 2 + 150, y = 16;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x0, y - 3, x1 - x0, 6);
+      ctx.fillStyle = '#ffd700'; ctx.fillRect(x0, y - 3, (x1 - x0) * pr, 6);
+      if (G.checkpoint) { const cpx = x0 + (x1 - x0) * clamp(G.checkpoint.x / G.portal.x, 0, 1); ctx.fillStyle = G.checkpoint.active ? '#7fffd4' : '#fff'; ctx.fillRect(cpx - 1.5, y - 7, 3, 14); }
+      drawStar(x1 + 10, y, 7, '#ffe066');
+    }
+
+    const b = G.boss;
+    if (b && (G.state === 'play' || G.state === 'bossDefeat')) {
+      const bw = 380, x0 = VIEW.w / 2 - bw / 2, y0 = 38;
+      const royal = G.type === 'empress';
+      let title = b.def.name.toUpperCase();
+      if (royal && G.fight.length > 1) title += `  (FORM ${G.phaseIdx + 1}/${G.fight.length})`;
+      label(title, VIEW.w / 2, 20, 18, royal ? '#e6b3ff' : '#ff9ab8');
+      const gap = 6, segW = (bw - gap * (b.maxHp - 1)) / b.maxHp;
+      for (let i = 0; i < b.maxHp; i++) {
+        ctx.fillStyle = b.state === 'transform' ? 'rgba(255,215,0,' + (0.3 + Math.sin(frame * 0.3) * 0.3) + ')' : i < b.hp ? (royal ? '#b03dff' : '#ff2a6a') : 'rgba(60,20,40,0.85)';
+        roundRectPath(x0 + i * (segW + gap), y0, segW, 14, 5); ctx.fill();
+        ctx.strokeStyle = royal ? '#ffd700' : '#ffd1e0'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      for (let i = 0; i < 3 && powers.weapon; i++) {
+        ctx.fillStyle = i < Math.floor(b.chip) ? '#7fd8ff' : 'rgba(255,255,255,0.25)';
+        ctx.beginPath(); ctx.arc(VIEW.w / 2 - 12 + i * 12, y0 + 24, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    if (G.state === 'intro') {
+      const t = G.stateTimer;
+      const a = clamp(Math.min((170 - t) / 15, t / 20), 0, 1);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(0, VIEW.h * 0.3, VIEW.w, VIEW.h * 0.38);
+      label(`WORLD ${G.world}-${G.sub}  ·  ${G.theme.name.toUpperCase()}`, VIEW.w / 2, VIEW.h * 0.39, 40, '#ffd700');
+      if (G.type === 'boss') {
+        label(G.bossDef.pattern === 'slasher' ? 'JUNGLE BOSS' : 'MID-BOSS', VIEW.w / 2, VIEW.h * 0.47, 22, '#ff6b9a');
+        label(G.name, VIEW.w / 2, VIEW.h * 0.54, 28, '#fff');
+        label(BOSS_HINTS[G.bossDef.pattern], VIEW.w / 2, VIEW.h * 0.62, 15, '#ffe9a8');
+      } else if (G.type === 'empress') {
+        label('THE THRONE ROOM', VIEW.w / 2, VIEW.h * 0.47, 22, '#e6b3ff');
+        label(G.name, VIEW.w / 2, VIEW.h * 0.54, 30, '#fff');
+        label(BOSS_HINTS.empress, VIEW.w / 2, VIEW.h * 0.62, 15, '#ffe9a8');
+      } else {
+        const goal = G.type === 'vertical' ? '▲ Climb to the portal! ▲' : G.type === 'castle' ? 'Storm the fortress! Mind the void below! ♜' : 'Run to the portal! ►';
+        label(G.name, VIEW.w / 2, VIEW.h * 0.48, 28, '#fff');
+        label(goal, VIEW.w / 2, VIEW.h * 0.56, 17, '#ffe9a8');
+        label('Press Jump to start', VIEW.w / 2, VIEW.h * 0.63, 13, 'rgba(255,255,255,0.75)');
+      }
+      ctx.globalAlpha = 1;
+    } else if (G.state === 'clear') {
+      const finalWorld = G.type === 'empress' && G.wi === WORLDS.length - 1;
+      label(G.type === 'empress' ? (finalWorld ? 'THE CYCLE IS BROKEN!' : 'WORLD CLEAR!') : 'STAGE CLEAR!', VIEW.w / 2, VIEW.h * 0.4, 50, '#ffd700');
+      label('Bonus +' + G.clearBonus.toLocaleString(), VIEW.w / 2, VIEW.h * 0.5, 22, '#fff');
+      if (finalWorld) label('...but the darkness stirs again. A harder cycle begins!', VIEW.w / 2, VIEW.h * 0.58, 16, '#e6b3ff');
+    } else if (G.state === 'bossDefeat') {
+      if (G.type === 'empress') {
+        const final = G.wi === WORLDS.length - 1;
+        label(final ? 'THE EMPRESS IS DEFEATED!' : 'THE EMPRESS FLEES!', VIEW.w / 2, VIEW.h * 0.33, 44, '#ffd700');
+        if (!final) label('"This is not over, little one..."', VIEW.w / 2, VIEW.h * 0.42, 18, '#e6b3ff');
+      } else label(G.bossDef.pattern === 'slasher' ? 'THE DARK PRINCESS IS DEFEATED!' : 'MID-BOSS DEFEATED!', VIEW.w / 2, VIEW.h * 0.35, 40, '#ffd700');
+    } else if ((G.type === 'boss' || G.type === 'empress') && G.portal && G.state === 'play') {
+      label('The way forward is open!', VIEW.w / 2, VIEW.h * 0.22, 20, '#ffe9a8');
+    }
+    if (G.banner && G.banner.t > 0) {
+      G.banner.t--;
+      const a = clamp(Math.min(G.banner.t / 30, (200 - G.banner.t) / 15), 0, 1);
+      ctx.globalAlpha = a;
+      label(G.banner.text, VIEW.w / 2, VIEW.h * 0.3, 46 + Math.sin(frame * 0.2) * 2, '#ffd700');
+      ctx.globalAlpha = 1;
+    }
+
+    if (G.fade > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${G.fade})`;
+      ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+    }
+  }
+
+  function drawWeather() {
+    if (!G.raining) return;
+    ctx.fillStyle = 'rgba(20,35,45,0.18)';
+    ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+    ctx.strokeStyle = 'rgba(190,215,235,0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (const r of G.rain) { ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - r.l * 0.25, r.y + r.l); }
+    ctx.stroke();
+    if (G.flashT > 0) {
+      ctx.fillStyle = `rgba(235,240,255,${G.flashT / 14 * 0.55})`;
+      ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+    }
+  }
+
+  function draw() {
+    const k = renderScale * viewport.dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!G) return;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    drawBackground();
+    const sx = shake > 0 ? rand(-shake, shake) * 0.5 : 0, sy = shake > 0 ? rand(-shake, shake) * 0.5 : 0;
+    const cx = Math.round((camera.x + sx) * k) / k, cy = Math.round((camera.y + sy) * k) / k;
+    ctx.setTransform(k, 0, 0, k, -cx * k, -cy * k);
+    drawLava();
+    drawPlatforms();
+    drawCheckpoint();
+    drawPortal();
+    drawPickups();
+    drawEnemies();
+    drawBoss();
+    drawPlayer();
+    drawCastleHazards();
+    drawProjectiles();
+    drawParticles();
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    drawWeather();
+    drawOverlay();
+  }
+
+  // ===================== PAUSE / MUTE =====================
   const muteBtn = document.createElement('button');
   muteBtn.textContent = 'Mute';
-  muteBtn.style = 'margin-top:18px; padding:8px 24px; font-size:1.2rem; background:#ffd700; border:none; border-radius:10px; cursor:pointer; font-weight:bold;';
+  muteBtn.style.cssText = 'margin-top:18px; padding:8px 24px; font-size:1.2rem; background:#ffd700; border:none; border-radius:10px; cursor:pointer; font-weight:bold;';
   const volumeSlider = document.createElement('input');
   volumeSlider.type = 'range';
-  volumeSlider.min = '0';
-  volumeSlider.max = '1';
-  volumeSlider.step = '0.01';
-  volumeSlider.value = music.volume;
-  volumeSlider.style = 'margin-top:12px; width:120px;';
-
-  let isMuted = false;
-
-  muteBtn.onclick = () => {
+  volumeSlider.min = '0'; volumeSlider.max = '1'; volumeSlider.step = '0.01';
+  volumeSlider.value = String(musicVolume);
+  volumeSlider.style.cssText = 'margin-top:12px; width:160px;';
+  function toggleMute() {
     isMuted = !isMuted;
     music.muted = isMuted;
     muteBtn.textContent = isMuted ? 'Unmute' : 'Mute';
-  };
-  volumeSlider.oninput = () => {
-    music.volume = Number(volumeSlider.value);
-  };
-
-  function showPauseControls() {
-    pausedEl.appendChild(muteBtn);
-    pausedEl.appendChild(volumeSlider);
+    if (!isMuted) resumeMusic();
   }
-  function hidePauseControls() {
-    if (pausedEl.contains(muteBtn)) pausedEl.removeChild(muteBtn);
-    if (pausedEl.contains(volumeSlider)) pausedEl.removeChild(volumeSlider);
-  }
+  muteBtn.onclick = toggleMute;
+  volumeSlider.oninput = () => { musicVolume = Number(volumeSlider.value); music.volume = musicVolume; };
+  pausedEl.insertBefore(volumeSlider, pausedEl.querySelector('.controls'));
+  pausedEl.insertBefore(muteBtn, volumeSlider);
 
   function togglePause() {
     if (!gameRunning) return;
     paused = !paused;
     pausedEl.hidden = !paused;
     pauseBtn.textContent = paused ? 'Resume' : 'Pause';
-    if (paused) {
-      if (musicStarted) music.pause();
-      showPauseControls();
-    } else {
-      if (musicStarted && !isMuted) music.play();
-      hidePauseControls();
-    }
+    if (paused) music.pause(); else resumeMusic();
   }
+  pauseBtn.addEventListener('click', () => { togglePause(); pauseBtn.blur(); });
 
-  pauseBtn.addEventListener('click', () => togglePause());
-  
-  // Spawn pellet
-  function spawnPellet(topVisibleWorldY, leftVisibleWorldX, rightVisibleWorldX, speedMult) {
-    const left = Number.isFinite(leftVisibleWorldX) ? leftVisibleWorldX : 0;
-    const right = Number.isFinite(rightVisibleWorldX) ? rightVisibleWorldX : viewport.w;
-    const top = Number.isFinite(topVisibleWorldY) ? topVisibleWorldY : 0;
-    const w = 12;
-    const h = 12;
-    const xMin = Math.min(left, right);
-    const xMax = Math.max(left, right) - w;
-    const x = xMin + Math.random() * Math.max(1, (xMax - xMin));
+  playBtn.onclick = () => {
+    ensureAudioCtx();
+    if (titleScreen && titleScreen.parentNode) titleScreen.parentNode.removeChild(titleScreen);
+    playEl(derestart);
+    newRun();
+  };
+  restartBtn.onclick = () => {
+    ensureAudioCtx();
+    gameOverEl.style.display = 'none';
+    playEl(derestart);
+    newRun();
+  };
 
-    pellets.push({
-      id: pelletIdCounter++,
-      x,
-      // Spawn just above the current view so the player can’t "out-climb" the spawn origin.
-      y: top - 40,
-      vx: (Math.random() - 0.5) * 1.6,
-      vy: (2.2 + Math.random() * 3.2) * (speedMult || 1),
-      w,
-      h,
-      color: '#ff2222' // bright red for hazard
-    });
-  }
-  
-  // Check collision
-  function checkCollision(a, b) {
-    return a.x < b.x + b.w &&
-           a.x + a.w > b.x &&
-           a.y < b.y + b.h &&
-           a.y + a.h > b.y;
-  }
-  
-  // --- POST-HIT INVULNERABILITY AND HIT SOUND ---
-let hitInvulnFrames = 0;
-const HIT_INVULN_DURATION = 60; // 1 second at 60fps
-
-function triggerHit() {
-  if (hitInvulnFrames > 0 || respawnGrace > 0) return;
-  loseHealth(1);
-  playHitSound();
-  hitInvulnFrames = HIT_INVULN_DURATION;
-  if (health <= 0) {
-    gameOver();
-  }
-}
-
-  // Update game
-  function update() {
-    if (!gameRunning || paused) return;
-
-    frameCount++;
-
-    // Difficulty ramp
-    elapsedSeconds += 1 / 60;
-
-    if (respawnGrace > 0) respawnGrace--;
-    
-    // Player movement
-    if (keys['a'] || keys['arrowleft']) {
-      player.vx = -player.speed;
-      player.facing = -1; // left
-    } else if (keys['d'] || keys['arrowright']) {
-      player.vx = player.speed;
-      player.facing = 1; // right
-    } else {
-      player.vx *= 0.8; // Friction
+  // ===================== LOOP =====================
+  const STEP = 1000 / 60;
+  let last = performance.now(), acc = 0;
+  function loop(now) {
+    let dt = now - last;
+    last = now;
+    if (dt > 250) dt = 250;
+    acc += dt;
+    let steps = 0;
+    while (acc >= STEP && steps < 5) {
+      if (gameRunning && !paused && G) update();
+      for (const key in pressedKeys) delete pressedKeys[key];
+      acc -= STEP;
+      steps++;
     }
-    
-    // Jump
-    if ((keys[' '] || keys['w'] || keys['arrowup']) && player.onGround) {
-      player.vy = -player.jumpPower;
-      player.onGround = false;
-    }
-    
-    // Apply gravity
-    player.vy += 0.405;
-    
-    // Update position
-    player.x += player.vx;
-    player.y += player.vy;
-    
-    // Keep player in bounds
-    if (player.x < 0) player.x = 0;
-    if (player.x + player.w > viewport.w) player.x = viewport.w - player.w;
-    
-    // Check platform collisions
-    player.onGround = false;
-    for (let platform of platforms) {
-      if (checkCollision(player, platform)) {
-        // Stand slightly inside the platform top (visual inset)
-        const inset = getPlatformStandInset(platform);
-        const standY = platform.y - player.h + inset;
-        const bottom = player.y + player.h;
-
-        // Landing / resting on top region
-        if (player.vy >= 0 && bottom >= platform.y && bottom <= platform.y + inset + 12) {
-          player.y = standY;
-          player.vy = 0;
-          player.onGround = true;
-        }
-      }
-    }
-    
-    // Update camera to follow player
-    const targetCameraX = (viewport.w / (2 * WORLD_SCALE)) - (player.x + player.w / 2);
-    const targetCameraY = (viewport.h / (2 * WORLD_SCALE)) - player.y;
-    camera.x += (targetCameraX - camera.x) * 0.12;
-    camera.y += (targetCameraY - camera.y) * 0.12;
-
-    // Compute visible bounds AFTER camera updates (critical with zoom)
-    const topVisibleWorldY = -camera.y;
-    const bottomVisibleWorldY = -camera.y + (viewport.h / WORLD_SCALE);
-    const leftVisibleWorldX = -camera.x;
-    const rightVisibleWorldX = -camera.x + (viewport.w / WORLD_SCALE);
-
-    const difficulty01 = Math.min(1, elapsedSeconds / 180); // 0→1 over ~3 minutes
-    const speedMult = 1 + difficulty01 * 0.8;              // up to +80% fall speed
-    const spawnRateMult = 1 + difficulty01 * 1.2;          // up to 2.2x spawn frequency
-
-    // Score based on max height climbed
-    const climbedPx = Math.max(0, playerStartY - player.y);
-    if (climbedPx > bestClimbPx) {
-      bestClimbPx = climbedPx;
-      score = Math.floor(bestClimbPx * SCORE_PER_PX);
-      scoreEl.textContent = `Score: ${score}`;
-
-      while (score >= nextExtraLifeAt) {
-        addHealth(1);
-        nextExtraLifeAt += EXTRA_LIFE_EVERY;
-      }
-    }
-    
-    // Generate more platforms if needed
-    let highestPlatform = Math.min(...platforms.map(p => p.y));
-    if (highestPlatform > topVisibleWorldY - (viewport.h / WORLD_SCALE)) {
-      const currentTop = platforms.reduce((best, p) => (p.y < best.y ? p : best), platforms[0]);
-      let prev = currentTop;
-      let y = currentTop.y;
-      for (let i = 0; i < 6; i++) {
-        const step = Math.round(randRange(120, 190));
-        y -= step;
-        const p = createPlatform(y, prev, i + 1);
-        platforms.push(p);
-        prev = p;
-      }
-    }
-    
-    // Remove platforms that are too far below (but never cull the starting platform here)
-    platforms = platforms.filter(p => p.isStarting || p.y < bottomVisibleWorldY + 200);
-    
-    // Remove starting platform if it's off screen
-    // Guard: never despawn it at the very beginning (prevents instant death loops).
-    const climbedSoFar = Math.max(0, playerStartY - player.y);
-    if (startingPlatform && climbedSoFar > 600 && startingPlatform.y > bottomVisibleWorldY + 120) {
-      let index = platforms.indexOf(startingPlatform);
-      if (index > -1) {
-        platforms.splice(index, 1);
-        startingPlatform = null;
-      }
-    }
-    
-    // Spawn pellets
-    pelletTimer++;
-    const baseMin = 85;
-    const baseJitter = 170;
-    const threshold = (baseMin / spawnRateMult) + (Math.random() * baseJitter / spawnRateMult);
-    if (pelletTimer > threshold) {
-      const extraChance = Math.max(0, spawnRateMult - 1) * 0.18;
-      const count = (Math.random() < extraChance) ? 2 : 1;
-      for (let n = 0; n < count; n++) {
-        spawnPellet(topVisibleWorldY, leftVisibleWorldX, rightVisibleWorldX, speedMult);
-      }
-      pelletTimer = 0;
-    }
-    
-    // Update pellets
-    for (let i = pellets.length - 1; i >= 0; i--) {
-      let pellet = pellets[i];
-      pellet.x += pellet.vx;
-      pellet.y += pellet.vy;
-      
-      // Check pellet collision with player
-      if (respawnGrace === 0 && hitInvulnFrames === 0 && checkCollision(player, pellet)) {
-        pellets.splice(i, 1);
-        triggerHit();
-      }
-      
-      // Remove pellets that are off screen
-      else if (pellet.y > bottomVisibleWorldY + 200) {
-        pellets.splice(i, 1);
-      }
-    }
-    
-    // Check if player fell off the bottom
-    if (respawnGrace === 0 && player.y > bottomVisibleWorldY + 240) {
-      loseHealth(1);
-      if (health > 0) {
-        respawnAtStart();
-      } else {
-        gameOver();
-      }
-    }
-
-    // Decrement invuln timer
-    if (hitInvulnFrames > 0) hitInvulnFrames--;
-  }
-  
-  // Draw game
-  function draw() {
-    // Draw seamless, zoomed, vertically scrolling background (3:4, centered, no repetition, seamless wrap)
-    if (bgImgLoaded) {
-      // Zoom to fill 3:4 view, center horizontally
-      const viewW = viewport.w;
-      const viewH = viewport.h;
-      const bgW = bgImg.width;
-      const bgH = bgImg.height;
-      // Calculate zoom to cover the 3:4 view
-      const zoom = Math.max(viewW / bgW, viewH / bgH) * 1.08; // slight zoom in
-      const drawW = bgW * zoom;
-      const drawH = bgH * zoom;
-      // Center horizontally
-      const offsetX = (viewW - drawW) / 2;
-      // Vertical scroll: player.y mapped to background, seamless wrap
-      // When player.y = 0, show bottom of bg; as player ascends, scroll up, wrap at top
-      let scrollPx = ((player.y * 0.25) % bgH);
-      if (scrollPx < 0) scrollPx += bgH;
-      // The y offset in the source image to start drawing from (so bottom is at y=0)
-      let srcY = (bgH - scrollPx) % bgH;
-      // Draw first segment (from srcY to bottom)
-      let segH1 = Math.min(bgH - srcY, viewH / zoom);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, viewW, viewH);
-      ctx.clip();
-      // Draw from srcY to bottom
-      ctx.drawImage(
-        bgImg,
-        0, srcY, bgW, segH1,
-        offsetX, 0, drawW, segH1 * zoom
-      );
-      // If needed, draw from top to fill the rest
-      if (segH1 * zoom < viewH) {
-        let segH2 = (viewH - segH1 * zoom) / zoom;
-        ctx.drawImage(
-          bgImg,
-          0, 0, bgW, segH2,
-          offsetX, segH1 * zoom, drawW, segH2 * zoom
-        );
-      }
-      ctx.restore();
-    } else {
-      // fallback: black background
-      ctx.fillStyle = 'black';
-      ctx.fillRect(0, 0, viewport.w, viewport.h);
-    }
-
-    // Save context
-    ctx.save();
-    
-    // Apply zoom + camera transform (world units)
-    ctx.scale(WORLD_SCALE, WORLD_SCALE);
-    ctx.translate(camera.x, camera.y);
-    
-    // Draw platforms
-    ctx.shadowBlur = 20;
-    ctx.shadowColor = 'gold';
-    for (let platform of platforms) {
-      const img = (platform.kind === 'land' || platform.isStarting) ? platformImgGround : platformImgCloud;
-      const imgOk = (platform.kind === 'land' || platform.isStarting) ? platformImgGroundLoaded : platformImgCloudLoaded;
-
-      if (imgOk) {
-        // Draw at hitbox size (uniform scale computed in platform.w/platform.h).
-        ctx.drawImage(img, platform.x, platform.y, platform.w, platform.h);
-      } else {
-        // Fallback if images fail to load
-        ctx.fillStyle = platform.color;
-        ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
-      }
-      
-      // ...no border for starting platform...
-    }
-    ctx.shadowBlur = 0;
-    
-    // Draw pellets
-    for (let pellet of pellets) {
-      const cx = pellet.x + pellet.w / 2;
-      const cy = pellet.y + pellet.h / 2;
-      const r = pellet.w / 2;
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-
-      // Soft red glow
-      const glowR = r * 4.2;
-      const g = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, glowR);
-      g.addColorStop(0, 'rgba(255,32,32,0.95)');
-      g.addColorStop(0.35, 'rgba(255,32,32,0.22)');
-      g.addColorStop(1, 'rgba(255,32,32,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Core
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#ff2222';
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Red sparkles (stable-ish per pellet)
-      ctx.globalCompositeOperation = 'lighter';
-      const t = frameCount * 0.12;
-      for (let s = 0; s < 4; s++) {
-        const phase = (pellet.id * 13.37 + s * 9.19);
-        const ang = (phase + t) % (Math.PI * 2);
-        const dist = r * (1.2 + (Math.sin(phase + t * 1.3) + 1) * 0.6);
-        const sx = cx + Math.cos(ang) * dist;
-        const sy = cy + Math.sin(ang) * dist;
-        const len = 2 + (Math.sin(phase + t * 2.1) + 1) * 2;
-        ctx.strokeStyle = 'rgba(255,32,32,0.85)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(sx - len, sy);
-        ctx.lineTo(sx + len, sy);
-        ctx.moveTo(sx, sy - len);
-        ctx.lineTo(sx, sy + len);
-        ctx.stroke();
-      }
-
-      ctx.restore();
-    }
-    
-    // Draw player
-    let drawX, drawY, drawW, drawH;
-    if (playerSpriteLoaded) {
-      if (hitInvulnFrames > 0 && (frameCount % 8 < 4)) {
-        ctx.globalAlpha = 0.35;
-      }
-      // Preserve aspect ratio: shrink uniformly to fit the player's hitbox.
-      const nw = playerSprite.naturalWidth || playerSprite.width || 1;
-      const nh = playerSprite.naturalHeight || playerSprite.height || 1;
-      const scale = Math.min(player.w / nw, player.h / nh);
-      drawW = Math.max(1, Math.round(nw * scale));
-      drawH = Math.max(1, Math.round(nh * scale));
-      drawX = Math.round(player.x + (player.w - drawW) / 2);
-      drawY = Math.round(player.y + (player.h - drawH) / 2);
-      if (player.facing === 1) {
-        // Flip horizontally to face right
-        ctx.save();
-        ctx.translate(drawX + drawW, drawY);
-        ctx.scale(-1, 1);
-        ctx.drawImage(playerSprite, 0, 0, drawW, drawH);
-        ctx.restore();
-      } else {
-        ctx.drawImage(playerSprite, drawX, drawY, drawW, drawH);
-      }
-      ctx.globalAlpha = 1.0;
-    } else {
-      // Fallback if image fails to load
-      ctx.font = '40px Arial';
-      ctx.fillText('👩', player.x, player.y + player.h - 5);
-      drawX = player.x;
-      drawY = player.y;
-      drawW = player.w;
-      drawH = player.h;
-    }
-
-    // ...no gold border around player...
-    
-    // Restore context
-    ctx.restore();
-  }
-  
-  // ...existing code...
-  
-  // Reset game
-  function resetGame() {
-    initGame();
-  }
-  
-  // Game loop
-  function gameLoop() {
-    update();
+    if (steps === 5) acc = 0;
     draw();
-    requestAnimationFrame(gameLoop);
+    requestAnimationFrame(loop);
   }
-  
-  // Start game
-  initGame();
-  gameLoop();
+
+  preloadCore();
+  resizeCanvas();
+  updateHealthBar();
+  // Debug/testing hook, e.g. window.__pamplatformer.startStage(3) jumps to the first mid-boss.
+  window.__pamplatformer = { get G() { return G; }, player, powers, bosses: BOSSES, startStage: n => startStage(Math.max(0, n - 1)), newRun };
+  requestAnimationFrame(loop);
+})();
 </script>
+</body>
+</html>
